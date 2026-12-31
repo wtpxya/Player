@@ -24,7 +24,7 @@
     <small>Importe une image puis associe-la à son locator Milovana exact. Les autres images continuent d'être recherchées sur Milovana.</small>
     <label>Locator Milovana<br><input id="localLocator" type="text" placeholder="gallery:UUID/123456" style="width:95%"></label><br>
     <label>Fichier image<br><input id="localImageFile" type="file" accept="image/*"></label><br>
-    <button id="saveLocalImage" type="button">Enregistrer cette image localement</button>
+    <button id="saveLocalImage" type="button">Enregistrer cette image localement</button><br>\n    <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button>\n    <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
     <small id="localImageStatus">Bibliothèque locale : chargement…</small>
   </details>
   <iframe class="eosIframe" src="./eos.html" allowfullscreen></iframe>
@@ -42,6 +42,25 @@
         status.textContent = "Image enregistrée. Elle sera prioritaire pour ce locator.";
         document.getElementById("localImageFile").value = "";
       } catch (e) { status.textContent = "Erreur de stockage : " + e.message; }
+    });
+    document.getElementById("exportLocalImages").addEventListener("click", async function () {
+      const status = document.getElementById("localImageStatus");
+      try {
+        const blob = await window.EOSLocalImages.exportBackup();
+        const url = URL.createObjectURL(blob), a = document.createElement("a");
+        a.href = url; a.download = "EdgingCenter-Images.zip"; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        status.textContent = "Sauvegarde ZIP créée.";
+      } catch (e) { status.textContent = "Erreur export : " + e.message; }
+    });
+    document.getElementById("importLocalImages").addEventListener("change", async function (event) {
+      const file = event.target.files[0], status = document.getElementById("localImageStatus");
+      if (!file) return;
+      try {
+        const n = await window.EOSLocalImages.importBackup(file);
+        status.textContent = n + " image(s) restaurée(s). Recharge le scénario.";
+      } catch (e) { status.textContent = "Erreur import : " + e.message; }
+      event.target.value = "";
     });
     window.addEventListener("load", async function () {
       try { document.getElementById("localImageStatus").textContent = "Bibliothèque locale : " + await window.EOSLocalImages.count() + " image(s)"; }

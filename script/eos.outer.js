@@ -86,20 +86,10 @@ jQuery(function () {
       if (!wildcard) {
         return getLocalImage(locator).then(function (localImage) {
           if (localImage) {
-            // Use a data URL rather than a Blob URL: the EOS player runs in an
-            // iframe and may not be able to resolve a Blob URL created by its parent.
-            if (localImage.dataUrl) {
-              return { url: localImage.dataUrl, src: localImage.dataUrl, type: localImage.type || 'image/jpeg', local: true }
-            }
-            // Backward compatibility with earlier Blob-based library entries.
-            return new Promise(function (resolve, reject) {
-              var reader = new FileReader()
-              reader.onload = function () { resolve({ url: reader.result, src: reader.result, type: localImage.type || 'image/jpeg', local: true }) }
-              reader.onerror = function () { reject(reader.error || new Error('Lecture de l’image locale impossible')) }
-              reader.readAsDataURL(localImage.blob)
-            })
+            var objectUrl = URL.createObjectURL(localImage.blob)
+            return { url: objectUrl, src: objectUrl, type: localImage.type, local: true }
           }
-          return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId + '/', { cache: 'no-store' })
+          return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId)
             .then(function (res) { if (!res.ok) throw new Error('Milovana media lookup failed: ' + res.status); return res.json() })
         })
       }

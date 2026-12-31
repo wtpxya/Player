@@ -29,6 +29,23 @@ jQuery(function () {
   }
 
 
+  var localObjectLocators = Object.create(null)
+  window.EOSCurrentImageLocator = null
+
+  iframe.addEventListener('load', function () {
+    try {
+      var doc = iframe.contentDocument
+      doc.addEventListener('click', function (event) {
+        var node = event.target
+        while (node && node !== doc && node.tagName !== 'IMG') node = node.parentNode
+        if (node && node.tagName === 'IMG') {
+          var src = node.currentSrc || node.src
+          if (localObjectLocators[src]) window.EOSCurrentImageLocator = localObjectLocators[src]
+        }
+      }, true)
+    } catch (e) {}
+  })
+
   var rpcMethods = {
     load: function (params) {
       var searchParams = new URLSearchParams(window.location.search)
@@ -64,10 +81,12 @@ jQuery(function () {
         return getLocalImage(locator).then(function (localImage) {
           if (localImage) {
             var objectUrl = URL.createObjectURL(localImage.blob)
+            localObjectLocators[objectUrl] = locator
             return { url: objectUrl, src: objectUrl, type: localImage.type, local: true }
           }
           return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId)
             .then(function (res) { if (!res.ok) throw new Error('Milovana media lookup failed: ' + res.status); return res.json() })
+            .then(function (result) { if (result && result.url) localObjectLocators[result.url] = locator; if (result && result.src) localObjectLocators[result.src] = locator; return result })
         })
       }
       return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId + '&random=' + Math.random())

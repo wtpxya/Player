@@ -7,7 +7,7 @@
   <link rel="stylesheet" type="text/css" href="./style/eos.load.css?">
   <script type="text/javascript" src="./script/jquery.min.js?v=2"></script>
   <script type="text/javascript" src="./script/eos.local-images.js?v=3"></script>
-  <script type="text/javascript" src="./script/eos.outer.js?v=3"></script>
+  <script type="text/javascript" src="./script/eos.outer.js?v=4"></script>
   <style>
     #localLibrary { position:relative; z-index:3; padding:10px; background:#20232b; color:#fff; font:14px sans-serif; }
     #localLibrary summary { cursor:pointer; font-weight:bold; padding:8px; }
@@ -21,7 +21,9 @@
   </div>
   <details id="localLibrary">
     <summary>Bibliothèque d'images locales</summary>
-    <small>Importe une image puis associe-la à son locator Milovana exact. Les autres images continuent d'être recherchées sur Milovana.</small>
+    <small>Touche d’abord l’image du scénario, puis utilise le bouton ci-dessous. Son locator sera récupéré automatiquement.</small>
+    <button id="replaceCurrentImage" type="button">Remplacer l’image affichée</button>
+    <input id="currentImageFile" type="file" accept="image/*" style="display:none">
     <label>Locator Milovana<br><input id="localLocator" type="text" placeholder="gallery:UUID/123456" style="width:95%"></label><br>
     <label>Fichier image<br><input id="localImageFile" type="file" accept="image/*"></label><br>
     <button id="saveLocalImage" type="button">Enregistrer cette image localement</button><br>\n    <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button>\n    <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
@@ -32,6 +34,24 @@
     <div style="margin:auto;padding:20px"><h2>Milovana is back!</h2>Please choose a .json-file of a milovana Tease<br><br><input id="fileInput" type="file" accept=".json"></div>
   </div>
   <script>
+    document.getElementById("replaceCurrentImage").addEventListener("click", function () {
+      if (!window.EOSCurrentImageLocator) {
+        document.getElementById("localImageStatus").textContent = "Touche d’abord l’image à remplacer dans le scénario.";
+        return;
+      }
+      document.getElementById("currentImageFile").click();
+    });
+    document.getElementById("currentImageFile").addEventListener("change", async function (event) {
+      const file = event.target.files[0], status = document.getElementById("localImageStatus");
+      if (!file) return;
+      const locator = window.EOSCurrentImageLocator;
+      if (!locator) { status.textContent = "Image non détectée. Touche l’image puis réessaie."; return; }
+      try {
+        await window.EOSLocalImages.save(locator, file);
+        status.textContent = "Image remplacée localement pour cette image du scénario.";
+        event.target.value = "";
+      } catch (e) { status.textContent = "Erreur de stockage : " + e.message; }
+    });
     document.getElementById("saveLocalImage").addEventListener("click", async function () {
       const locator = document.getElementById("localLocator").value.trim();
       const file = document.getElementById("localImageFile").files[0];

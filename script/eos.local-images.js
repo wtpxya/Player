@@ -1,4 +1,4 @@
-/* Local image library API. Loaded before the EOS outer bridge. */
+/* Local image library API. Stores image data as data URLs for iOS private browsing compatibility. */
 (function () {
   var DB_NAME = 'eos-local-image-library';
   var DB_STORE = 'images';
@@ -16,16 +16,23 @@
     });
   }
 
+  function fileToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(reader.error || new Error('Lecture du fichier impossible')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function save(locator, file) {
-    // iOS Safari can reject File objects in IndexedDB. Store a plain Blob instead.
-    return file.arrayBuffer().then(function (buffer) {
-      var blob = new Blob([buffer], { type: file.type || 'image/jpeg' });
+    return fileToDataUrl(file).then(function (dataUrl) {
       return openDb().then(function (db) {
         return new Promise(function (resolve, reject) {
           var tx = db.transaction(DB_STORE, 'readwrite');
           tx.objectStore(DB_STORE).put({
             locator: locator,
-            blob: blob,
+            dataUrl: dataUrl,
             name: file.name,
             type: file.type || 'image/jpeg',
             updatedAt: Date.now()

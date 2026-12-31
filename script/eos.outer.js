@@ -27,30 +27,7 @@ jQuery(function () {
       }).finally(function () { db.close() })
     })
   }
-  function saveLocalImage(locator, file) {
-    return openImageDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var request = db.transaction(DB_STORE, 'readwrite').objectStore(DB_STORE).put({
-          locator: locator, blob: file, name: file.name, type: file.type || 'image/jpeg', updatedAt: Date.now()
-        })
-        request.onsuccess = function () { resolve(true) }
-        request.onerror = function () { reject(request.error) }
-      }).finally(function () { db.close() })
-    })
-  }
-  function countLocalImages() {
-    return openImageDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var request = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).count()
-        request.onsuccess = function () { resolve(request.result) }
-        request.onerror = function () { reject(request.error) }
-      }).finally(function () { db.close() })
-    })
-  }
-  window.EOSLocalImages = {
-    save: saveLocalImage,
-    count: countLocalImages
-  }
+
 
   var rpcMethods = {
     load: function (params) {

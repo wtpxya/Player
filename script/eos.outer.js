@@ -86,10 +86,19 @@ jQuery(function () {
       if (!wildcard) {
         return getLocalImage(locator).then(function (localImage) {
           if (localImage) {
-            var objectUrl = URL.createObjectURL(localImage.blob)
-            return { url: objectUrl, src: objectUrl, type: localImage.type, local: true }
+            // Use a data URL rather than a Blob URL: the EOS player runs in an
+            // iframe and may not be able to resolve a Blob URL created by its parent.
+            return new Promise(function (resolve, reject) {
+              var reader = new FileReader()
+              reader.onload = function () {
+                var dataUrl = reader.result
+                resolve({ url: dataUrl, src: dataUrl, type: localImage.type || 'image/jpeg', local: true })
+              }
+              reader.onerror = function () { reject(reader.error || new Error('Lecture de l’image locale impossible')) }
+              reader.readAsDataURL(localImage.blob)
+            })
           }
-          return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId)
+          return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId + '/', { cache: 'no-store' })
             .then(function (res) { if (!res.ok) throw new Error('Milovana media lookup failed: ' + res.status); return res.json() })
         })
       }

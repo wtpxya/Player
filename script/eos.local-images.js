@@ -17,20 +17,24 @@
   }
 
   function save(locator, file) {
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(DB_STORE, 'readwrite');
-        tx.objectStore(DB_STORE).put({
-          locator: locator,
-          blob: file,
-          name: file.name,
-          type: file.type || 'image/jpeg',
-          updatedAt: Date.now()
-        });
-        tx.oncomplete = function () { resolve(true); };
-        tx.onerror = function () { reject(tx.error || new Error('Enregistrement impossible')); };
-        tx.onabort = function () { reject(tx.error || new Error('Enregistrement annulé')); };
-      }).finally(function () { db.close(); });
+    // iOS Safari can reject File objects in IndexedDB. Store a plain Blob instead.
+    return file.arrayBuffer().then(function (buffer) {
+      var blob = new Blob([buffer], { type: file.type || 'image/jpeg' });
+      return openDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put({
+            locator: locator,
+            blob: blob,
+            name: file.name,
+            type: file.type || 'image/jpeg',
+            updatedAt: Date.now()
+          });
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { reject(tx.error || new Error('Enregistrement impossible')); };
+          tx.onabort = function () { reject(tx.error || new Error('Enregistrement annulé')); };
+        }).finally(function () { db.close(); });
+      });
     });
   }
 

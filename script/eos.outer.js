@@ -32,16 +32,30 @@ jQuery(function () {
   var localObjectLocators = Object.create(null)
   window.EOSCurrentImageLocator = null
 
+  var captureArmed = false
+  window.EOSLocalImageCapture = {
+    arm: function () { captureArmed = true }
+  }
   iframe.addEventListener('load', function () {
     try {
       var doc = iframe.contentDocument
-      doc.addEventListener('click', function (event) {
+      doc.addEventListener('pointerdown', function (event) {
+        if (!captureArmed) return
         var node = event.target
         while (node && node !== doc && node.tagName !== 'IMG') node = node.parentNode
-        if (node && node.tagName === 'IMG') {
-          var src = node.currentSrc || node.src
-          if (localObjectLocators[src]) window.EOSCurrentImageLocator = localObjectLocators[src]
+        if (!node || node.tagName !== 'IMG') return
+        var src = node.currentSrc || node.src
+        var locator = localObjectLocators[src] || localObjectLocators[node.getAttribute('src')]
+        if (!locator) {
+          window.dispatchEvent(new CustomEvent('eos-local-image-capture-failed'))
+          captureArmed = false
+          return
         }
+        event.preventDefault()
+        event.stopPropagation()
+        event.stopImmediatePropagation()
+        captureArmed = false
+        window.dispatchEvent(new CustomEvent('eos-local-image-selected', { detail: { locator: locator } }))
       }, true)
     } catch (e) {}
   })
@@ -86,7 +100,7 @@ jQuery(function () {
           }
           return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId)
             .then(function (res) { if (!res.ok) throw new Error('Milovana media lookup failed: ' + res.status); return res.json() })
-            .then(function (result) { if (result && result.url) localObjectLocators[result.url] = locator; if (result && result.src) localObjectLocators[result.src] = locator; return result })
+            .then(function (result) { if (result && result.url) { localObjectLocators[result.url] = locator; localObjectLocators[new URL(result.url, 'https://milovana.com').href] = locator; } if (result && result.src) { localObjectLocators[result.src] = locator; localObjectLocators[new URL(result.src, 'https://milovana.com').href] = locator; } return result })
         })
       }
       return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId + '&random=' + Math.random())

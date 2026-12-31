@@ -33,38 +33,116 @@ jQuery(function () {
   window.EOSCurrentImageLocator = null
 
   var captureArmed = false
-  var captureOverlay = document.createElement('div')
-  captureOverlay.style.cssText = 'display:none;position:fixed;z-index:999999;background:transparent;touch-action:pan-y'
-  document.body.appendChild(captureOverlay)
   window.EOSLocalImageCapture = {
-    arm: function () {
-      var rect = iframe.getBoundingClientRect()
-      captureOverlay.style.left = rect.left + 'px'
-      captureOverlay.style.top = rect.top + 'px'
-      captureOverlay.style.width = rect.width + 'px'
-      captureOverlay.style.height = rect.height + 'px'
-      captureOverlay.style.display = 'block'
-      captureArmed = true
+    arm: function () { captureArmed = true }
+  }
+  iframe.addEventListener('load', function () {
+    try {
+      var doc = iframe.contentDocument
+      doc.addEventListener('pointerdown', function (event) {
+        if (!captureArmed) return
+        var node = event.target
+        while (node && node !== doc && node.tagName !== 'IMG') node = node.parentNode
+        if (!node || node.tagName !== 'IMG') return
+        var src = node.currentSrc || node.src
+        var locator = localObjectLocators[src] || localObjectLocators[node.getAttribute('src')]
+        if (!locator) {
+          window.dispatchEvent(new CustomEvent('eos-local-image-capture-failed'))
+          captureArmed = false
+          return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+        event.stopImmediatePropagation()
+        captureArmed = false
+        window.dispatchEvent(new CustomEvent('eos-local-image-selected', { detail: { locator: locator } }))
+      }, true)
+    } catch (e) {}
+  })
+
+  var rpcMethods = {
+    load: function (params) {
+      var searchParams = new URLSearchParams(window.location.search)
+      var teaseId = Number(document.body.getAttribute('data-tease-id'))
+      var title = document.body.getAttribute('data-title')
+      var author = document.body.getAttribute('data-author')
+      var preview = document.body.getAttribute('data-preview') === 'true' || searchParams.has('preview')
+      return getUploadedJson().then(function (json) {
+        if (json.hasOwnProperty("oeosmeta")) {
+          if (json["oeosmeta"].hasOwnProperty("typ") && json['oeosmeta']['typ'] == 'classic') {
+            alert("Classic Teases are not supported")
+            location.reload()
+          }
+          if (json["oeosmeta"].hasOwnProperty("title")) title = json['oeosmeta']['title']
+          if (json["oeosmeta"].hasOwnProperty("teaseId")) teaseId = json['oeosmeta']['teaseId']
+          if (json["oeosmeta"].hasOwnProperty("author")) author = json['oeosmeta']['author']
+        }
+        document.title = title
+        script = json
+        return { title: title, author: author, script: script, preview: preview }
+      })
+    },
+    queryMedia: function (params) {
+      var authorId = Number(document.body.getAttribute('data-author-id'))
+      var teaseId = Number(document.body.getAttribute('data-tease-id'))
+      var locator = params.locator
+      var size = params.size
+      var type = params.type
+      var wildcard = locator.indexOf('*') !== -1
+
+      // Exact local match takes priority. If absent, retain the original Milovana lookup.
+      if (!wildcard) {
+        return getLocalImage(locator).then(function (localImage) {
+          if (localImage) {
+            var objectUrl = URL.createObjectURL(localImage.blob)
+            localObjectLocators[objectUrl] = locator
+            return { url: objectUrl, src: objectUrl, type: localImage.type, local: true }
+          }
+          return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId)
+            .then(function (res) { if (!res.ok) throw new Error('Milovana media lookup failed: ' + res.status); return res.json() })
+            .then(function (result) { if (result && result.url) { localObjectLocators[result.url] = locator; localObjectLocators[new URL(result.url, 'https://milovana.com').href] = locator; } if (result && result.src) { localObjectLocators[result.src] = locator; localObjectLocators[new URL(result.src, 'https://milovana.com').href] = locator; } return result })
+        })
+      }
+      return fetch('https://milovana.com/media/query.php' + '?url=' + encodeURIComponent(locator) + '&size=' + encodeURIComponent(size) + '&type=' + encodeURIComponent(type) + '&context=timg://' + authorId + '/' + teaseId + '&random=' + Math.random())
+        .then(function (res) { if (!res.ok) throw new Error('Milovana media lookup failed: ' + res.status); return res.json() })
+    },
+    goToAuthor: function () { return !0 },
+    loadStorage: function () {
+      var teaseId = Number(document.body.getAttribute('data-tease-id'))
+      if (!script) throw new Error('script has not been loaded yet')
+      if (!script.modules || !script.modules.storage) throw new Error('storage module is not enabled for this script')
+      return localStorage['teaseStorage_' + teaseId] || '{}'
+    },
+    saveStorage: function (params) {
+      var teaseId = Number(document.body.getAttribute('data-tease-id'))
+      if (!script) throw new Error('script has not been loaded yet')
+      if (!script.modules || !script.modules.storage) throw new Error('storage module is not enabled for this script')
+      localStorage['teaseStorage_' + teaseId] = params.state
+      return !0
+    },
+    openRatingDialog: function () {
+      var dialog = document.getElementById('eosRatingDialog')
+      dialog.style.display = 'flex'
+      var messageEl = document.querySelector('.eosRatingDialog .message')
+      messageEl.innerHTML = 'Thanks for playing!<br><br><div style="font-size: 80%">You can <a style="color:white" href="#" onclick="window.location.reload()">reload</a> if you want.</div>'
+      return !0
     }
   }
-  captureOverlay.addEventListener('click', function (event) {
-    if (!captureArmed) return
-    var rect = iframe.getBoundingClientRect()
-    var x = event.clientX - rect.left
-    var y = event.clientY - rect.top
-    var node = iframe.contentDocument && iframe.contentDocument.elementFromPoint(x, y)
-    while (node && node.tagName !== 'IMG' && node !== iframe.contentDocument.body) node = node.parentElement
-    captureArmed = false
-    captureOverlay.style.display = 'none'
-    if (!node || node.tagName !== 'IMG') {
-      window.dispatchEvent(new CustomEvent('eos-local-image-capture-failed'))
-      return
-    }
-    var src = node.currentSrc || node.src
-    var locator = localObjectLocators[src] || localObjectLocators[node.getAttribute('src')]
-    if (!locator) {
-      window.dispatchEvent(new CustomEvent('eos-local-image-capture-failed'))
-      return
-    }
-    window.dispatchEvent(new CustomEvent('eos-local-image-selected', { detail: { locator: locator } }))
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== iframe.contentWindow) return
+    var method = event.data.method, params = event.data.params, id = event.data.id
+    if (Object.keys(rpcMethods).indexOf(method) === -1) return
+    Promise.resolve(rpcMethods[method](params)).then(function (result) {
+      iframe.contentWindow.postMessage({ jsonrpc: '2.0', result: result, id: id }, '*')
+    }).catch(function (error) {
+      iframe.contentWindow.postMessage({ jsonrpc: '2.0', error: { message: error.message }, id: id }, '*')
+    })
   })
+  document.querySelector('.eosRatingDialog').addEventListener('click', function (e) {
+    if (e.currentTarget === e.target) e.currentTarget.style.display = 'none'
+  })
+  document.querySelector('.eosRatingDialog .close').addEventListener('click', function () {
+    document.querySelector('.eosRatingDialog').style.display = 'none'
+  })
+})

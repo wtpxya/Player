@@ -124,7 +124,7 @@ jQuery(function () {
       if (!wildcard) {
         return getLocalImage(locator).then(function (localImage) {
           if (localImage) {
-            var objectUrl = URL.createObjectURL(localImage.blob)
+            var objectUrl = URL.createObjectURL(localImage.blob || new Blob([localImage.bytes], { type: localImage.type || 'application/octet-stream' }))
             localObjectLocators[objectUrl] = locator
             return { url: objectUrl, src: objectUrl, type: localImage.type, local: true }
           }

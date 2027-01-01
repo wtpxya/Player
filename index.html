@@ -48,6 +48,7 @@
     <div style="margin:auto;padding:20px"><h2>Milovana is back!</h2>Please choose a .json-file of a milovana Tease<br><br><input id="fileInput" type="file" accept=".json"></div>
   </div>
   <script>
+    const iframe = document.querySelector("iframe.eosIframe");
     window.addEventListener("eos-local-query-start", function (event) {
       document.getElementById("localImageDiagnostic").textContent =
         "queryMedia appelée — locator demandé : " + event.detail.locator;

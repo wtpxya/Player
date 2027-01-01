@@ -31,6 +31,7 @@ jQuery(function () {
 
   var localObjectLocators = Object.create(null)
   var localHashLocators = Object.create(null)
+  var indexedImageCount = 0
   window.EOSCurrentImageLocator = null
 
   function indexScenarioImages(json) {
@@ -41,7 +42,7 @@ jQuery(function () {
       ;(gallery.images || []).forEach(function (image) {
         if (image && image.hash && image.id !== undefined) {
           var locator = 'gallery:' + galleryId + '/' + image.id
-          localHashLocators[String(image.hash).toLowerCase()] = locator
+          localHashLocators[String(image.hash).toLowerCase()] = locator\n          indexedImageCount++
           ;['s', 'm', 'l', 'xl'].forEach(function (size) {
             localObjectLocators['./timg/tb_' + size + '/' + image.hash + '.jpg'] = locator
           })
@@ -52,7 +53,7 @@ jQuery(function () {
 
   var captureArmed = false
   window.EOSLocalImageCapture = {
-    arm: function () { captureArmed = true }
+    arm: function () { captureArmed = true; window.EOSImageCaptureDebug = { indexed: indexedImageCount, status: 'Sélection activée' } }
   }
   iframe.addEventListener('load', function () {
     try {

@@ -57,7 +57,15 @@
     .selection-item button { border:0; border-radius:6px; padding:6px 8px; background:#465064; color:#fff; }
     .selection-item.done { opacity:.65; }
     .selection-item .status-dot { flex:0 0 10px; width:10px; height:10px; border-radius:50%; overflow:hidden; }
-    .selection-item .selection-thumb { flex:0 0 54px; width:54px; height:64px; object-fit:cover; border-radius:5px; background:#17191e; }
+    .selection-item .selection-thumb { flex:0 0 54px; width:54px; height:64px; object-fit:cover; border-radius:5px; background:#17191e; cursor:zoom-in; }
+    #queueProgress { height:7px; background:#3a404d; border-radius:8px; overflow:hidden; margin:9px 0 4px; }
+    #queueProgressBar { height:100%; width:0; background:#45bd72; transition:width .2s; }
+    #queueProgressText { display:block; color:#c6c9d2; margin-bottom:7px; }
+    #clearCompletedImages, #replaceNextImage { border:0; border-radius:7px; padding:8px 11px; margin:3px 5px 7px 0; background:#465064; color:#fff; }
+    #imagePreviewModal { position:fixed; inset:0; z-index:9999; background:#000e; display:none; align-items:center; justify-content:center; padding:20px; }
+    #imagePreviewModal.open { display:flex; }
+    #imagePreviewModal img { max-width:100%; max-height:85vh; object-fit:contain; border-radius:8px; }
+    #imagePreviewModal button { position:absolute; top:14px; right:14px; border:0; border-radius:8px; padding:9px 13px; background:#343b49; color:white; font-size:20px; }
     .selection-item .selection-info { flex:1; min-width:0; overflow-wrap:anywhere; font-size:12px; }
     .selection-item .selection-info strong { display:block; margin-bottom:3px; font-size:13px; }
     .selection-item.pending .status-dot { background:#f0a12b; box-shadow:0 0 5px #f0a12b88; }
@@ -91,8 +99,16 @@
   </details>
   <details id="selectionQueuePanel">
     <summary id="selectionQueueSummary">Images à remplacer (0)</summary>
+    <div id="queueProgress"><div id="queueProgressBar"></div></div>
+    <small id="queueProgressText">0 / 0 remplacée(s)</small>
+    <button id="clearCompletedImages" type="button" style="display:none">Nettoyer les images remplacées</button>
+    <button id="replaceNextImage" type="button" style="display:none">Remplacer la suivante</button>
     <div id="selectionQueue"><small>Aucune image dans la liste.</small></div>
   </details>
+  <div id="imagePreviewModal" role="dialog" aria-modal="true" aria-label="Aperçu de l’image">
+    <button id="closeImagePreview" type="button" aria-label="Fermer">×</button>
+    <img id="imagePreviewLarge" alt="Aperçu de l’image">
+  </div>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
     <button id="navBack" type="button" aria-label="Action précédente" title="Action précédente">◀</button>
     <button id="navPause" type="button" aria-label="Mettre en pause" title="Mettre en pause">Ⅱ</button>
@@ -371,6 +387,11 @@
       const pendingCount = items.filter(item => !item.done).length;
       const doneCount = items.length - pendingCount;
       document.getElementById("selectionQueueSummary").textContent = "Images à remplacer (" + pendingCount + ") · 🟢 Remplacées (" + doneCount + ")";
+      const progress = items.length ? Math.round(doneCount / items.length * 100) : 0;
+      document.getElementById("queueProgressBar").style.width = progress + "%";
+      document.getElementById("queueProgressText").textContent = doneCount + " / " + items.length + " remplacée(s) — " + progress + "%";
+      document.getElementById("clearCompletedImages").style.display = doneCount ? "inline-block" : "none";
+      document.getElementById("replaceNextImage").style.display = pendingCount ? "inline-block" : "none";
       const container = document.getElementById("selectionQueue");
       container.replaceChildren();
       if (!items.length) {
@@ -398,6 +419,11 @@
         } else if (item.previewUrl) {
           thumb.src = item.previewUrl;
         }
+        thumb.addEventListener("click", () => {
+          if (!thumb.src) return;
+          document.getElementById("imagePreviewLarge").src = thumb.src;
+          document.getElementById("imagePreviewModal").classList.add("open");
+        });
         const info = document.createElement("span");
         info.className = "selection-info";
         const title = document.createElement("strong");
@@ -412,6 +438,23 @@
           selectedImageLocator = item.locator;
           document.getElementById("currentImageFile").click();
         });
+        if (item.done) {
+          const undo = document.createElement("button");
+          undo.type = "button";
+          undo.textContent = "Annuler";
+          undo.addEventListener("click", async () => {
+            try {
+              await window.EOSLocalImages.undo(item.locator);
+              const queue = loadSelectionQueue();
+              const entry = queue.find(value => value.locator === item.locator);
+              if (entry) entry.done = false;
+              saveSelectionQueue(queue);
+              await refreshLocalImageList();
+              document.getElementById("localImageStatus").textContent = "Dernier remplacement annulé.";
+            } catch (e) { document.getElementById("localImageStatus").textContent = e.message; }
+          });
+          row.appendChild(undo);
+        }
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "×";
@@ -421,6 +464,26 @@
         container.appendChild(row);
       });
     }
+    document.getElementById("clearCompletedImages").addEventListener("click", function () {
+      const remaining = loadSelectionQueue().filter(item => !item.done);
+      saveSelectionQueue(remaining);
+      document.getElementById("localImageStatus").textContent = "Images remplacées retirées de la liste. Les fichiers restent dans la bibliothèque.";
+    });
+    document.getElementById("replaceNextImage").addEventListener("click", function () {
+      const next = loadSelectionQueue().find(item => !item.done);
+      if (!next) return;
+      selectedImageLocator = next.locator;
+      document.getElementById("currentImageFile").click();
+    });
+    function closeImagePreview() {
+      document.getElementById("imagePreviewModal").classList.remove("open");
+      document.getElementById("imagePreviewLarge").removeAttribute("src");
+    }
+    document.getElementById("closeImagePreview").addEventListener("click", closeImagePreview);
+    document.getElementById("imagePreviewModal").addEventListener("click", event => {
+      if (event.target.id === "imagePreviewModal") closeImagePreview();
+    });
+
     document.getElementById("toggleImageSelection").addEventListener("click", function () {
       imageSelectionMode = !imageSelectionMode;
       if (imageSelectionMode) {
@@ -491,7 +554,8 @@
         const queue = loadSelectionQueue();
         const queued = queue.find(item => item.locator === locator);
         if (queued) { queued.done = true; saveSelectionQueue(queue); }
-        status.textContent = "✓ Image enregistrée localement.";
+        const nextPending = loadSelectionQueue().find(item => !item.done);
+        status.textContent = "✓ Image enregistrée localement." + (nextPending ? " Tu peux passer à la suivante." : "");
         await refreshLocalImageList();
         event.target.value = "";
         selectedImageLocator = null;

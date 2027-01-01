@@ -20,17 +20,32 @@
       var blob = new Blob([buffer], { type: file.type || 'application/octet-stream' });
       return openDb().then(function (db) {
         return new Promise(function (resolve, reject) {
-          var tx = db.transaction(DB_STORE, 'readwrite');
-          tx.objectStore(DB_STORE).put({ locator: locator, blob: blob, name: file.name || 'image', type: file.type || blob.type, updatedAt: Date.now() });
-          tx.oncomplete = function () { resolve(true); };
-          tx.onerror = function () {
-            var err = tx.error || new Error('Erreur IndexedDB inconnue');
-            reject(new Error('IndexedDB ' + (err.name || 'Error') + ' : ' + (err.message || 'enregistrement refusé')));
-          };
-          tx.onabort = function () {
-            var err = tx.error || new Error('Transaction annulée');
-            reject(new Error('IndexedDB ' + (err.name || 'AbortError') + ' : ' + (err.message || 'transaction annulée')));
-          };
+          var tx;
+          try {
+            tx = db.transaction(DB_STORE, 'readwrite');
+            var request = tx.objectStore(DB_STORE).put({
+              locator: String(locator || ''),
+              blob: blob,
+              name: file.name || 'image',
+              type: file.type || blob.type,
+              updatedAt: Date.now()
+            });
+            request.onerror = function (event) {
+              var err = request.error || (event && event.target && event.target.error);
+              reject(new Error('Écriture refusée (' + (err && err.name || 'erreur inconnue') + '): ' + (err && err.message || 'requête IndexedDB en échec')));
+            };
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () {
+              var err = tx.error;
+              reject(new Error('Transaction IndexedDB (' + (err && err.name || 'erreur inconnue') + '): ' + (err && err.message || 'échec de transaction')));
+            };
+            tx.onabort = function () {
+              var err = tx.error;
+              reject(new Error('Transaction annulée (' + (err && err.name || 'erreur inconnue') + '): ' + (err && err.message || 'transaction interrompue')));
+            };
+          } catch (err) {
+            reject(new Error('Impossible de démarrer IndexedDB (' + (err.name || 'Error') + '): ' + (err.message || String(err))));
+          }
         }).finally(function () { db.close(); });
       });
     });

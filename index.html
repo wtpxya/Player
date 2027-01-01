@@ -22,6 +22,8 @@
     .local-image-card button { margin:3px 4px 0 0; font-size:12px; }
     #localLibrary { padding:7px 10px; }
     #localLibrary > summary { padding:5px 4px; }
+    #savedImagesPanel { position:relative; z-index:3; padding:7px 10px; background:#20232b; color:#fff; font:14px sans-serif; }
+    #savedImagesPanel > summary { cursor:pointer; font-weight:bold; padding:5px 4px; }
     #localLibrary > small { margin:3px 0 6px; }
     #localLibrary button { margin:4px 4px 4px 0; }
     #teaseNavigation { position:relative; z-index:4; display:flex; justify-content:center; align-items:center; gap:8px; padding:6px 9px; background:#171a20; }
@@ -51,14 +53,14 @@
     <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>
     <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
     <small id="localImageStatus">Bibliothèque locale : chargement…</small>
-    <details id="savedImagesPanel" style="margin-top:12px">
-      <summary id="savedImagesSummary">Images enregistrées</summary>
-      <label for="savedImageSelect">Choisir une image enregistrée</label><br>
-      <select id="savedImageSelect" style="width:100%;max-width:100%;margin:8px 0">
-        <option>Chargement…</option>
-      </select>
-      <div id="localImageList"><small>Chargement de la galerie…</small></div>
-    </details>
+  </details>
+  <details id="savedImagesPanel">
+    <summary id="savedImagesSummary">Images enregistrées</summary>
+    <label for="savedImageSelect">Choisir une image enregistrée</label><br>
+    <select id="savedImageSelect" style="width:100%;max-width:100%;margin:8px 0">
+      <option>Chargement…</option>
+    </select>
+    <div id="localImageList"><small>Chargement de la galerie…</small></div>
   </details>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
     <button id="navBack" type="button" aria-label="Action précédente" title="Action précédente">◀</button>

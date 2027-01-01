@@ -20,6 +20,9 @@
     .local-image-card .locator { display:block; overflow-wrap:anywhere; font-size:11px; color:#c6c9d2; margin:4px 0; }
     .local-image-card .filename { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
     .local-image-card button { margin:3px 4px 0 0; font-size:12px; }
+    #teaseNavigation { position:relative; z-index:4; display:flex; justify-content:center; gap:12px; padding:9px; background:#171a20; }
+    #teaseNavigation button { min-width:58px; min-height:44px; border:0; border-radius:9px; background:#343b49; color:#fff; font-size:22px; cursor:pointer; touch-action:manipulation; }
+    #teaseNavigation button:disabled { opacity:.35; cursor:default; }
   </style>
 </head>
 <body class="eosTopBody" data-tease-id="0" data-title="TEASE_TITLE" data-author-id="0" data-author="TEASE_AUTHOR" data-key="" data-preview="false" data-is-logged-in="false">
@@ -30,7 +33,6 @@
     <summary>Bibliothèque d'images locales</summary>
     <small>Appuie sur le bouton, puis touche une fois l’image dans le scénario pour la sélectionner sans faire avancer le tease.</small>
     <button id="replaceCurrentImage" type="button">Remplacer l’image affichée</button>
-    <button id="resumeTease" type="button" style="display:none">▶ Reprendre le tease</button>
     <input id="currentImageFile" type="file" accept="image/*" style="display:none">
     <button id="chooseReplacementImage" type="button" style="display:none">Choisir la nouvelle photo</button>
     <label>Locator Milovana<br><input id="localLocator" type="text" placeholder="gallery:UUID/123456" style="width:95%"></label><br>
@@ -43,6 +45,11 @@
     <div id="localImageList"><small>Chargement de la galerie…</small></div>
     <small id="localImageDiagnostic" style="white-space:pre-wrap">Diagnostic : en attente du chargement d’une image…</small>
   </details>
+  <nav id="teaseNavigation" aria-label="Navigation du tease">
+    <button id="navBack" type="button" aria-label="Action précédente" title="Action précédente">◀</button>
+    <button id="navPause" type="button" aria-label="Mettre en pause" title="Mettre en pause">Ⅱ</button>
+    <button id="navForward" type="button" aria-label="Action suivante" title="Action suivante">▶</button>
+  </nav>
   <iframe class="eosIframe" src="./eos.html" allowfullscreen></iframe>
   <div id="overlay" style="position:fixed;display:flex;align-items:center;width:100%;height:100%;inset:0;background:rgba(0,0,0,.7);z-index:2;color:white;font-size:20px">
     <div style="margin:auto;padding:20px"><h2>Milovana is back!</h2>Please choose a .json-file of a milovana Tease<br><br><input id="fileInput" type="file" accept=".json"></div>
@@ -95,16 +102,44 @@
         });
       } catch (e) { list.textContent = "Impossible de lire la bibliothèque : " + e.message; }
     }
+    function getEosHost() { return iframe.contentWindow.__eosHost || window.__eosHost; }
+    function getEosQueue() { const host = getEosHost(); return host && host.actionQueue; }
+    let teasePaused = false;
+    function setNavigationPaused(paused) {
+      const host = getEosHost(), queue = host && host.actionQueue;
+      if (!queue) throw new Error("Moteur EOS introuvable");
+      if (typeof queue.pauseQueue !== "function") queue.pauseQueue = function () { this.paused = true; if (typeof this.stopQueue === "function") this.stopQueue(); };
+      if (typeof queue.resumeQueue !== "function") queue.resumeQueue = function () { this.paused = false; if (typeof this.startQueue === "function") this.startQueue(); };
+      if (paused) {
+        queue.pauseQueue();
+        if (host.animator && typeof host.animator.pause === "function") host.animator.pause();
+      } else {
+        if (host.animator && typeof host.animator.resume === "function") host.animator.resume();
+        queue.resumeQueue();
+      }
+      teasePaused = paused;
+      const button = document.getElementById("navPause");
+      button.textContent = paused ? "▶" : "Ⅱ";
+      button.title = paused ? "Reprendre" : "Mettre en pause";
+      button.setAttribute("aria-label", button.title);
+      return queue;
+    }
+    document.getElementById("navPause").addEventListener("click", function () {
+      try { setNavigationPaused(!teasePaused); }
+      catch (e) { document.getElementById("localImageStatus").textContent = e.message; }
+    });
+    document.getElementById("navBack").addEventListener("click", function () {
+      document.getElementById("localImageStatus").textContent = "Retour : navigation d’action en cours de préparation.";
+    });
+    document.getElementById("navForward").addEventListener("click", function () {
+      document.getElementById("localImageStatus").textContent = "Avance : navigation d’action en cours de préparation.";
+    });
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
       try {
         const host = iframe.contentWindow.__eosHost || window.__eosHost;
         const queue = host && host.actionQueue;
         if (queue) {
-          if (typeof queue.pauseQueue !== "function") queue.pauseQueue = function () { this.paused = true; if (typeof this.stopQueue === "function") this.stopQueue(); };
-          if (typeof queue.resumeQueue !== "function") queue.resumeQueue = function () { this.paused = false; if (typeof this.startQueue === "function") this.startQueue(); };
-          queue.pauseQueue();
-          if (host.animator && typeof host.animator.pause === "function") host.animator.pause();
-          document.getElementById("resumeTease").style.display = "inline-block";
+          setNavigationPaused(true);
           document.getElementById("localImageStatus").textContent = "Tease mis en pause. Touche l’image à remplacer.";
         } else {
           document.getElementById("localImageStatus").textContent = "Moteur EOS introuvable (host=" + !!host + ", queue=" + !!queue + ").";
@@ -120,17 +155,6 @@
       window.EOSCurrentImageLocator = event.detail.locator;
       document.getElementById("localImageStatus").textContent = "Image du scénario sélectionnée. Appuie sur « Choisir la nouvelle photo ».";
       document.getElementById("chooseReplacementImage").style.display = "inline-block";
-    });
-    document.getElementById("resumeTease").addEventListener("click", function () {
-      try {
-        const host = iframe.contentWindow.__eosHost || window.__eosHost;
-        const queue = host && host.actionQueue;
-        if (!queue || typeof queue.resumeQueue !== "function") throw new Error("Moteur EOS introuvable");
-        if (host.animator && typeof host.animator.resume === "function") host.animator.resume();
-        queue.resumeQueue();
-        document.getElementById("resumeTease").style.display = "none";
-        document.getElementById("localImageStatus").textContent = "Tease repris.";
-      } catch (e) { document.getElementById("localImageStatus").textContent = "Erreur de reprise : " + e.message; }
     });
     document.getElementById("chooseReplacementImage").addEventListener("click", function () {
       document.getElementById("currentImageFile").click();

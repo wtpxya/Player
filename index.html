@@ -97,15 +97,15 @@
     }
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
       try {
-        const queue = iframe.contentWindow.__eosHost && iframe.contentWindow.__eosHost.actionQueue;
+        const host = iframe.contentWindow.__eosHost || window.__eosHost;
+        const queue = host && host.actionQueue;
         if (queue && typeof queue.pauseQueue === "function") {
           queue.pauseQueue();
-          const host = iframe.contentWindow.__eosHost;
           if (host.animator && typeof host.animator.pause === "function") host.animator.pause();
           document.getElementById("resumeTease").style.display = "inline-block";
           document.getElementById("localImageStatus").textContent = "Tease mis en pause. Touche l’image à remplacer.";
         } else {
-          document.getElementById("localImageStatus").textContent = "Pause EOS indisponible : recharge le Player puis réessaie.";
+          document.getElementById("localImageStatus").textContent = "Pause EOS indisponible (host=" + !!host + ", queue=" + !!queue + "). Recharge le Player puis réessaie.";
           return;
         }
       } catch (e) { document.getElementById("localImageStatus").textContent = "Impossible de mettre en pause : " + e.message; return; }
@@ -121,9 +121,9 @@
     });
     document.getElementById("resumeTease").addEventListener("click", function () {
       try {
-        const queue = iframe.contentWindow.__eosHost && iframe.contentWindow.__eosHost.actionQueue;
+        const host = iframe.contentWindow.__eosHost || window.__eosHost;
+        const queue = host && host.actionQueue;
         if (!queue || typeof queue.resumeQueue !== "function") throw new Error("Moteur EOS introuvable");
-        const host = iframe.contentWindow.__eosHost;
         if (host.animator && typeof host.animator.resume === "function") host.animator.resume();
         queue.resumeQueue();
         document.getElementById("resumeTease").style.display = "none";

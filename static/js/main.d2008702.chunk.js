@@ -464,7 +464,7 @@
 			var f = n(11),
 				p = function() {
 					function e(t) {
-						Object(c.a)(this, e), this.currentActionPromise = null, this.actionQueue = [], this.paused = !1
+						Object(c.a)(this, e), this.currentActionPromise = null, this.actionQueue = [], this.paused = !1, this.stepOnce = !1, this.actionHistory = []
 					}
 					return Object(u.a)(e, [{
 						key: "setQueue",
@@ -506,8 +506,15 @@
 											}
 											return e.currentActionPromise = l(Promise.resolve(n.prerender())), t.next = 6, e.currentActionPromise;
 										case 6:
-											return n.render && ("bubbles" === n.renderParent ? f.c.addBubble(n.render) : "activities" === n.renderParent ? f.c.addActivity(n.render) : "statusEffects" === n.renderParent ? f.c.addStatusEffect(n.render) : f.c.addPageElement(n.render)), e.currentActionPromise = l(Promise.resolve(n.run())), t.next = 10, e.currentActionPromise;
+											return e.actionHistory.push(n), e.actionHistory.length > 200 && e.actionHistory.shift(), n.render && ("bubbles" === n.renderParent ? f.c.addBubble(n.render) : "activities" === n.renderParent ? f.c.addActivity(n.render) : "statusEffects" === n.renderParent ? f.c.addStatusEffect(n.render) : f.c.addPageElement(n.render)), e.currentActionPromise = l(Promise.resolve(n.run())), t.next = 10, e.currentActionPromise;
 										case 10:
+											if (e.stepOnce) {
+												e.stepOnce = !1;
+												e.paused = !0;
+												e.currentActionPromise = null;
+												t.next = 13;
+												break
+											}
 											t.next = 0;
 											break;
 										case 12:
@@ -548,6 +555,28 @@
 						key: "peekNextAction",
 						value: function() {
 							return this.actionQueue[0]
+						}
+					}, {
+						key: "stepForward",
+						value: function() {
+							this.stepOnce = !0;
+							this.paused = !1;
+							this.startQueue();
+						}
+					}, {
+						key: "stepBack",
+						value: function() {
+							if (this.currentActionPromise) this.stopQueue();
+							if (this.actionHistory.length < 2) return !1;
+							this.paused = !0;
+							this.actionHistory.pop();
+							var previous = this.actionHistory.pop();
+							this.actionQueue.unshift(previous);
+							f.c.leavePage();
+							this.stepOnce = !0;
+							this.paused = !1;
+							this.startQueue();
+							return !0;
 						}
 					}]), e
 				}()

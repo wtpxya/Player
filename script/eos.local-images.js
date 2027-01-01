@@ -25,7 +25,7 @@
             tx = db.transaction(DB_STORE, 'readwrite');
             var request = tx.objectStore(DB_STORE).put({
               locator: String(locator || ''),
-              blob: blob,
+              bytes: new Uint8Array(buffer),
               name: file.name || 'image',
               type: file.type || blob.type,
               updatedAt: Date.now()
@@ -81,7 +81,7 @@
       var manifest = { format: 'eos-local-images-v1', images: [] };
       for (var i = 0; i < items.length; i++) {
         var item = items[i], filename = 'images/image_' + String(i + 1).padStart(4, '0') + '.bin';
-        var bytes = new Uint8Array(await item.blob.arrayBuffer());
+        var bytes = item.bytes ? new Uint8Array(item.bytes) : new Uint8Array(await item.blob.arrayBuffer());
         manifest.images.push({ locator: item.locator, file: filename, name: item.name || filename, type: item.type || item.blob.type || 'application/octet-stream' });
         files.push({ name: filename, bytes: bytes });
       }
@@ -122,8 +122,8 @@
           var tx = db.transaction(DB_STORE, 'readwrite'), store = tx.objectStore(DB_STORE);
           manifest.images.forEach(function (entry) {
             if (!entry.locator || !entries[entry.file]) throw new Error('Image manquante : ' + entry.file);
-            var blob = new Blob([entries[entry.file]], { type: entry.type || 'application/octet-stream' });
-            store.put({ locator: entry.locator, blob: blob, name: entry.name || entry.file, type: entry.type || blob.type, updatedAt: Date.now() });
+            var bytes = new Uint8Array(entries[entry.file]);
+            store.put({ locator: entry.locator, bytes: bytes, name: entry.name || entry.file, type: entry.type || 'application/octet-stream', updatedAt: Date.now() });
           });
           tx.oncomplete = resolve;
           tx.onerror = function () { reject(tx.error || new Error('Import impossible')); };

@@ -453,14 +453,15 @@
               document.getElementById("localImageStatus").textContent = "Dernier remplacement annulé.";
             } catch (e) { document.getElementById("localImageStatus").textContent = e.message; }
           });
-          row.appendChild(undo);
-        }
+          }
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "×";
         remove.title = "Retirer de la liste";
         remove.addEventListener("click", () => saveSelectionQueue(loadSelectionQueue().filter(entry => entry.locator !== item.locator)));
-        row.append(dot, thumb, info, replace, remove);
+        row.append(dot, thumb, info, replace);
+        if (item.done) row.appendChild(undo);
+        row.appendChild(remove);
         container.appendChild(row);
       });
     }

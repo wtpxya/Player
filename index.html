@@ -35,9 +35,6 @@
     <button id="replaceCurrentImage" type="button">Remplacer l’image affichée</button>
     <input id="currentImageFile" type="file" accept="image/*" style="display:none">
     <button id="chooseReplacementImage" type="button" style="display:none">Choisir la nouvelle photo</button>
-    <label>Locator Milovana<br><input id="localLocator" type="text" placeholder="gallery:UUID/123456" style="width:95%"></label><br>
-    <label>Fichier image<br><input id="localImageFile" type="file" accept="image/*"></label><br>
-    <button id="saveLocalImage" type="button">Enregistrer cette image localement</button><br>
     <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>
     <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
     <small id="localImageStatus">Bibliothèque locale : chargement…</small>
@@ -48,10 +45,6 @@
         <option>Chargement…</option>
       </select>
       <div id="localImageList"><small>Chargement de la galerie…</small></div>
-    </details>
-    <details id="localImageDiagnostics" style="margin-top:8px">
-      <summary style="font-size:12px;color:#9298a5;font-weight:normal;padding:4px 0">Diagnostic technique</summary>
-      <small id="localImageDiagnostic" style="white-space:pre-wrap">En attente du chargement d’une image…</small>
     </details>
   </details>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
@@ -65,18 +58,6 @@
   </div>
   <script>
     const iframe = document.querySelector("iframe.eosIframe");
-    window.addEventListener("eos-local-query-start", function (event) {
-      document.getElementById("localImageDiagnostic").textContent =
-        "queryMedia appelée — locator demandé : " + event.detail.locator;
-    });
-    window.addEventListener("eos-local-image-lookup", function (event) {
-      const d = event.detail;
-      window.EOSLocalImageLookups = window.EOSLocalImageLookups || [];
-      window.EOSLocalImageLookups.push(d);
-      document.getElementById("localImageDiagnostic").textContent =
-        "Dernière recherche : " + d.locator + "\n" + (d.found ? "IMAGE LOCALE TROUVÉE" : "Image locale absente — Milovana utilisé");
-    });
-
     async function refreshLocalImageList() {
       const list = document.getElementById("localImageList");
       const select = document.getElementById("savedImageSelect");
@@ -253,18 +234,6 @@
         status.textContent = "Image enregistrée pour cette image du scénario. Recharge le scénario pour voir le remplacement.";
         await refreshLocalImageList();
         event.target.value = "";
-      } catch (e) { status.textContent = "Erreur de stockage : " + e.message; }
-    });
-    document.getElementById("saveLocalImage").addEventListener("click", async function () {
-      const locator = document.getElementById("localLocator").value.trim();
-      const file = document.getElementById("localImageFile").files[0];
-      const status = document.getElementById("localImageStatus");
-      if (!locator || !file) { status.textContent = "Renseigne le locator et choisis une image."; return; }
-      try {
-        await window.EOSLocalImages.save(locator, file);
-        status.textContent = "Image enregistrée. Elle sera prioritaire pour ce locator.";
-        await refreshLocalImageList();
-        document.getElementById("localImageFile").value = "";
       } catch (e) { status.textContent = "Erreur de stockage : " + e.message; }
     });
     document.getElementById("exportLocalImages").addEventListener("click", async function () {

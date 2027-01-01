@@ -102,8 +102,31 @@
         });
       } catch (e) { list.textContent = "Impossible de lire la bibliothèque : " + e.message; }
     }
-    function getEosHost() { return iframe.contentWindow.__eosHost || window.__eosHost; }
+    function getEosHost() {
+      try { return iframe.contentWindow.__eosHost || window.__eosHost || null; }
+      catch (e) { return null; }
+    }
     function getEosQueue() { const host = getEosHost(); return host && host.actionQueue; }
+    function navigationDiagnostic() {
+      const host = getEosHost(), queue = host && host.actionQueue;
+      return [
+        "Diagnostic navigation EOS",
+        "iframe accessible : " + !!iframe.contentWindow,
+        "host détecté : " + !!host,
+        "queue détectée : " + !!queue,
+        "pauseQueue : " + !!(queue && typeof queue.pauseQueue === "function"),
+        "resumeQueue : " + !!(queue && typeof queue.resumeQueue === "function"),
+        "stepBack : " + !!(queue && typeof queue.stepBack === "function"),
+        "stepForward : " + !!(queue && typeof queue.stepForward === "function"),
+        "actions en attente : " + (queue && Array.isArray(queue.actionQueue) ? queue.actionQueue.length : "inconnues"),
+        "historique : " + (queue && Array.isArray(queue.actionHistory) ? queue.actionHistory.length : "indisponible"),
+        "script chargé : " + (iframe.contentDocument ? Array.from(iframe.contentDocument.scripts).map(s => s.src).filter(Boolean).join(" | ") : "inaccessible")
+      ].join("\\n");
+    }
+    function showNavigationDiagnostic() {
+      const status = document.getElementById("localImageStatus");
+      status.textContent = navigationDiagnostic();
+    }
     let teasePaused = false;
     function setNavigationPaused(paused) {
       const host = getEosHost(), queue = host && host.actionQueue;
@@ -131,7 +154,7 @@
     document.getElementById("navBack").addEventListener("click", function () {
       try {
         const queue = getEosQueue();
-        if (!queue || typeof queue.stepBack !== "function") throw new Error("Navigation EOS indisponible");
+        if (!queue || typeof queue.stepBack !== "function") { showNavigationDiagnostic(); return; }
         if (teasePaused) { queue.stepBack(); } else { setNavigationPaused(true); queue.stepBack(); }
         teasePaused = true;
         const button = document.getElementById("navPause");
@@ -142,7 +165,7 @@
     document.getElementById("navForward").addEventListener("click", function () {
       try {
         const queue = getEosQueue();
-        if (!queue || typeof queue.stepForward !== "function") throw new Error("Navigation EOS indisponible");
+        if (!queue || typeof queue.stepForward !== "function") { showNavigationDiagnostic(); return; }
         if (queue.currentActionPromise) queue.stopQueue();
         queue.stepForward();
         teasePaused = false;

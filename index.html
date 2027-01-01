@@ -56,6 +56,9 @@
     .selection-item span { flex:1; overflow-wrap:anywhere; }
     .selection-item button { border:0; border-radius:6px; padding:6px 8px; background:#465064; color:#fff; }
     .selection-item.done { opacity:.65; }
+    .selection-item .status-dot { flex:0 0 10px; width:10px; height:10px; border-radius:50%; overflow:hidden; }
+    .selection-item.pending .status-dot { background:#f0a12b; box-shadow:0 0 5px #f0a12b88; }
+    .selection-item.done .status-dot { background:#45bd72; box-shadow:0 0 5px #45bd7288; }
 
   </style>
 </head>
@@ -355,7 +358,9 @@
       status.textContent = items.length + " image(s) dans la liste" + (imageSelectionMode ? " — touche les images à ajouter." : ".");
       button.classList.toggle("active", imageSelectionMode);
       button.textContent = imageSelectionMode ? "✓ Terminer la sélection" : "＋ Mode sélection multiple";
-      document.getElementById("selectionQueueSummary").textContent = "Images à remplacer (" + items.length + ")";
+      const pendingCount = items.filter(item => !item.done).length;
+      const doneCount = items.length - pendingCount;
+      document.getElementById("selectionQueueSummary").textContent = "Images à remplacer (" + pendingCount + ") · 🟢 Remplacées (" + doneCount + ")";
       const container = document.getElementById("selectionQueue");
       container.replaceChildren();
       if (!items.length) {
@@ -366,9 +371,12 @@
       }
       items.forEach(item => {
         const row = document.createElement("div");
-        row.className = "selection-item" + (item.done ? " done" : "");
+        row.className = "selection-item " + (item.done ? "done" : "pending");
+        const dot = document.createElement("span");
+        dot.className = "status-dot";
+        dot.setAttribute("aria-label", item.done ? "Remplacée" : "En attente");
         const label = document.createElement("span");
-        label.textContent = (item.done ? "✓ Remplacée — " : "À remplacer — ") + item.locator;
+        label.textContent = (item.done ? "Remplacée — " : "À remplacer — ") + item.locator;
         const replace = document.createElement("button");
         replace.type = "button";
         replace.textContent = item.done ? "Modifier" : "Remplacer";
@@ -381,7 +389,7 @@
         remove.textContent = "×";
         remove.title = "Retirer de la liste";
         remove.addEventListener("click", () => saveSelectionQueue(loadSelectionQueue().filter(entry => entry.locator !== item.locator)));
-        row.append(label, replace, remove);
+        row.append(dot, label, replace, remove);
         container.appendChild(row);
       });
     }

@@ -187,22 +187,29 @@
       list.appendChild(card);
     }
     document.getElementById("savedImageSelect").addEventListener("change", () => renderSelectedLocalImage());
+    function updateLibraryToggle() {
+      const button = document.getElementById("toggleLibrary");
+      const anyOpen = document.getElementById("localLibrary").open || document.getElementById("savedImagesPanel").open;
+      button.textContent = anyOpen ? "▴" : "▾";
+      button.setAttribute("aria-label", anyOpen ? "Masquer les panneaux d’images" : "Afficher les panneaux d’images");
+      button.title = anyOpen ? "Masquer les panneaux d’images" : "Afficher les panneaux d’images";
+    }
     document.getElementById("toggleLibrary").addEventListener("click", function () {
       const library = document.getElementById("localLibrary");
-      library.open = !library.open;
-      this.textContent = library.open ? "▴" : "▾";
-      this.setAttribute("aria-label", library.open ? "Masquer la bibliothèque" : "Afficher la bibliothèque");
-      this.title = library.open ? "Masquer la bibliothèque" : "Afficher la bibliothèque";
+      const saved = document.getElementById("savedImagesPanel");
+      const shouldOpen = !(library.open || saved.open);
+      library.open = shouldOpen;
+      saved.open = shouldOpen;
+      updateLibraryToggle();
     });
     document.getElementById("saveMenu").addEventListener("toggle", function () {
-      if (this.open) document.getElementById("savedImagesPanel").open = false;
+      if (this.open) {
+        document.getElementById("savedImagesPanel").open = false;
+        updateLibraryToggle();
+      }
     });
-    document.getElementById("localLibrary").addEventListener("toggle", function () {
-      const button = document.getElementById("toggleLibrary");
-      button.textContent = this.open ? "▴" : "▾";
-      button.setAttribute("aria-label", this.open ? "Masquer la bibliothèque" : "Afficher la bibliothèque");
-      button.title = this.open ? "Masquer la bibliothèque" : "Afficher la bibliothèque";
-    });
+    document.getElementById("localLibrary").addEventListener("toggle", updateLibraryToggle);
+    document.getElementById("savedImagesPanel").addEventListener("toggle", updateLibraryToggle);
     function getEosHost() {
       try { return iframe.contentWindow.__eosHost || window.__eosHost || null; }
       catch (e) { return null; }

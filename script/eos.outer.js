@@ -30,7 +30,25 @@ jQuery(function () {
 
 
   var localObjectLocators = Object.create(null)
+  var localHashLocators = Object.create(null)
   window.EOSCurrentImageLocator = null
+
+  function indexScenarioImages(json) {
+    var galleries = json && json.galleries
+    if (!galleries) return
+    Object.keys(galleries).forEach(function (galleryId) {
+      var gallery = galleries[galleryId]
+      ;(gallery.images || []).forEach(function (image) {
+        if (image && image.hash && image.id !== undefined) {
+          var locator = 'gallery:' + galleryId + '/' + image.id
+          localHashLocators[String(image.hash).toLowerCase()] = locator
+          ;['s', 'm', 'l', 'xl'].forEach(function (size) {
+            localObjectLocators['./timg/tb_' + size + '/' + image.hash + '.jpg'] = locator
+          })
+        }
+      })
+    })
+  }
 
   var captureArmed = false
   window.EOSLocalImageCapture = {
@@ -79,6 +97,7 @@ jQuery(function () {
         }
         document.title = title
         script = json
+        indexScenarioImages(json)
         return { title: title, author: author, script: script, preview: preview }
       })
     },

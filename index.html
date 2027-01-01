@@ -27,7 +27,7 @@
     #localLibrary > small { margin:3px 0 6px; }
     #localLibrary button { margin:4px 4px 4px 0; }
     #teaseNavigation { position:relative; z-index:4; display:flex; justify-content:center; align-items:center; gap:8px; padding:6px 9px; background:#171a20; }
-    #teaseNavigation button { min-width:48px; min-height:38px; border:0; border-radius:8px; background:#343b49; color:#fff; font-size:20px; cursor:pointer; touch-action:manipulation; }
+    #teaseNavigation button { min-width:42px; min-height:38px; border:0; border-radius:8px; background:#343b49; color:#fff; font-size:18px; cursor:pointer; touch-action:manipulation; }
     #teaseNavigation #toggleLibrary { min-width:40px; font-size:16px; margin-left:8px; }
     #saveMenu { position:relative; }
     #saveMenu > summary { list-style:none; display:flex; align-items:center; justify-content:center; min-width:40px; min-height:38px; border-radius:8px; background:#343b49; color:#fff; font-size:20px; cursor:pointer; }
@@ -63,9 +63,11 @@
     <div id="localImageList"><small>Chargement de la galerie…</small></div>
   </details>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
+    <button id="navPageBack" type="button" aria-label="Page précédente" title="Page précédente">⏮</button>
     <button id="navBack" type="button" aria-label="Action précédente" title="Action précédente">◀</button>
     <button id="navPause" type="button" aria-label="Mettre en pause" title="Mettre en pause">Ⅱ</button>
     <button id="navForward" type="button" aria-label="Action suivante" title="Action suivante">▶</button>
+    <button id="navPageForward" type="button" aria-label="Page suivante" title="Page suivante">⏭</button>
     <button id="toggleLibrary" type="button" aria-label="Masquer la bibliothèque" title="Masquer/afficher la bibliothèque">▴</button>
     <details id="saveMenu">
       <summary aria-label="Import et export de sauvegarde joueur" title="Sauvegarde joueur">💾</summary>
@@ -213,6 +215,41 @@
       button.setAttribute("aria-label", button.title);
       return queue;
     }
+    async function jumpPage(direction) {
+      const host = getEosHost();
+      if (!host || typeof host.getPageNames !== "function" || typeof host.getPage !== "function") {
+        document.getElementById("localImageStatus").textContent = "Navigation de page indisponible : moteur EOS introuvable.";
+        return;
+      }
+      const names = host.getPageNames();
+      const currentId = host.currentPage && host.currentPage.id;
+      const currentIndex = names.indexOf(currentId);
+      const targetIndex = currentIndex + direction;
+      if (currentIndex < 0 || targetIndex < 0 || targetIndex >= names.length) return;
+      const targetName = names[targetIndex];
+      const targetPage = host.getPage(targetName);
+      if (!targetPage || typeof targetPage.show !== "function") return;
+      try {
+        const queue = host.actionQueue;
+        if (!queue) throw new Error("File d’actions EOS introuvable");
+        // Keep the new page at its first action; the user resumes explicitly.
+        queue.paused = true;
+        await targetPage.show();
+        queue.paused = true;
+        if (host.animator && typeof host.animator.pause === "function") host.animator.pause();
+        teasePaused = true;
+        const pauseButton = document.getElementById("navPause");
+        pauseButton.textContent = "▶";
+        pauseButton.title = "Reprendre";
+        pauseButton.setAttribute("aria-label", "Reprendre");
+        document.getElementById("localImageStatus").textContent = "Page « " + targetName + " » ouverte au début. Appuie sur ▶ pour reprendre.";
+      } catch (e) {
+        document.getElementById("localImageStatus").textContent = "Changement de page impossible : " + e.message;
+      }
+    }
+    document.getElementById("navPageBack").addEventListener("click", function () { jumpPage(-1); });
+    document.getElementById("navPageForward").addEventListener("click", function () { jumpPage(1); });
+
     document.getElementById("navPause").addEventListener("click", function () {
       try { setNavigationPaused(!teasePaused); }
       catch (e) { document.getElementById("localImageStatus").textContent = e.message; }

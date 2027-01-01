@@ -99,13 +99,15 @@
       try {
         const host = iframe.contentWindow.__eosHost || window.__eosHost;
         const queue = host && host.actionQueue;
-        if (queue && typeof queue.pauseQueue === "function") {
+        if (queue) {
+          if (typeof queue.pauseQueue !== "function") queue.pauseQueue = function () { this.paused = true; if (typeof this.stopQueue === "function") this.stopQueue(); };
+          if (typeof queue.resumeQueue !== "function") queue.resumeQueue = function () { this.paused = false; if (typeof this.startQueue === "function") this.startQueue(); };
           queue.pauseQueue();
           if (host.animator && typeof host.animator.pause === "function") host.animator.pause();
           document.getElementById("resumeTease").style.display = "inline-block";
           document.getElementById("localImageStatus").textContent = "Tease mis en pause. Touche l’image à remplacer.";
         } else {
-          document.getElementById("localImageStatus").textContent = "Diagnostic pause : host=" + !!host + ", queue=" + !!queue + ", pauseQueue=" + (queue ? typeof queue.pauseQueue : "absent") + ", animator=" + (host && host.animator ? "présent" : "absent") + ", animator.pause=" + (host && host.animator ? typeof host.animator.pause : "absent") + ", méthodes queue=" + (queue ? Object.getOwnPropertyNames(Object.getPrototypeOf(queue)).join(", ") : "aucune");
+          document.getElementById("localImageStatus").textContent = "Moteur EOS introuvable (host=" + !!host + ", queue=" + !!queue + ").";
           return;
         }
       } catch (e) { document.getElementById("localImageStatus").textContent = "Impossible de mettre en pause : " + e.message; return; }

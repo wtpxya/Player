@@ -23,8 +23,14 @@
           var tx = db.transaction(DB_STORE, 'readwrite');
           tx.objectStore(DB_STORE).put({ locator: locator, blob: blob, name: file.name || 'image', type: file.type || blob.type, updatedAt: Date.now() });
           tx.oncomplete = function () { resolve(true); };
-          tx.onerror = function () { reject(tx.error || new Error('Enregistrement impossible')); };
-          tx.onabort = function () { reject(tx.error || new Error('Enregistrement annulé')); };
+          tx.onerror = function () {
+            var err = tx.error || new Error('Erreur IndexedDB inconnue');
+            reject(new Error('IndexedDB ' + (err.name || 'Error') + ' : ' + (err.message || 'enregistrement refusé')));
+          };
+          tx.onabort = function () {
+            var err = tx.error || new Error('Transaction annulée');
+            reject(new Error('IndexedDB ' + (err.name || 'AbortError') + ' : ' + (err.message || 'transaction annulée')));
+          };
         }).finally(function () { db.close(); });
       });
     });

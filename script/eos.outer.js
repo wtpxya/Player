@@ -65,7 +65,7 @@ jQuery(function () {
         if (!node || node.tagName !== 'IMG') return
         var src = node.currentSrc || node.src || ''
         var rawSrc = node.getAttribute('src') || ''
-        var hashMatch = String(src || rawSrc).match(/([a-f0-9]{40})\\.jpg(?:[?#].*)?$/i)
+        var hashMatch = String(src || rawSrc).match(/([a-f0-9]{40})\.jpg(?:[?#].*)?$/i)
         var hash = hashMatch && hashMatch[1].toLowerCase()
         var locator = localObjectLocators[src] ||
           localObjectLocators[rawSrc] ||

@@ -104,7 +104,11 @@ jQuery(function () {
         }
         document.title = title
         script = json
-        indexScenarioImages(json)
+        try {
+          indexScenarioImages(json)
+        } catch (imageIndexError) {
+          console.warn('Local image indexing skipped; continuing scenario load:', imageIndexError)
+        }
         return { title: title, author: author, script: script, preview: preview }
       })
     },

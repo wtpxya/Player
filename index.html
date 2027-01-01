@@ -7,7 +7,7 @@
   <link rel="stylesheet" type="text/css" href="./style/eos.load.css?">
   <script type="text/javascript" src="./script/jquery.min.js?v=2"></script>
   <script type="text/javascript" src="./script/eos.local-images.js?v=3"></script>
-  <script type="text/javascript" src="./script/eos.outer.js?v=11"></script>
+  <script type="text/javascript" src="./script/eos.outer.js?v=12"></script>
   <style>
     #localLibrary { position:relative; z-index:3; padding:10px; background:#20232b; color:#fff; font:14px sans-serif; }
     #localLibrary summary { cursor:pointer; font-weight:bold; padding:8px; }
@@ -24,6 +24,7 @@
     <small>Appuie sur le bouton, puis touche une fois l’image dans le scénario pour la sélectionner sans faire avancer le tease.</small>
     <button id="replaceCurrentImage" type="button">Remplacer l’image affichée</button>
     <input id="currentImageFile" type="file" accept="image/*" style="display:none">
+    <button id="chooseReplacementImage" type="button" style="display:none">Choisir la nouvelle photo</button>
     <label>Locator Milovana<br><input id="localLocator" type="text" placeholder="gallery:UUID/123456" style="width:95%"></label><br>
     <label>Fichier image<br><input id="localImageFile" type="file" accept="image/*"></label><br>
     <button id="saveLocalImage" type="button">Enregistrer cette image localement</button><br>
@@ -45,7 +46,10 @@
     });
     window.addEventListener("eos-local-image-selected", function (event) {
       window.EOSCurrentImageLocator = event.detail.locator;
-      document.getElementById("localImageStatus").textContent = "Image sélectionnée. Choisis maintenant la nouvelle photo.";
+      document.getElementById("localImageStatus").textContent = "Image du scénario sélectionnée. Appuie sur « Choisir la nouvelle photo ».";
+      document.getElementById("chooseReplacementImage").style.display = "inline-block";
+    });
+    document.getElementById("chooseReplacementImage").addEventListener("click", function () {
       document.getElementById("currentImageFile").click();
     });
     document.getElementById("currentImageFile").addEventListener("change", async function (event) {

@@ -47,6 +47,14 @@
     #teaseNavigation button:disabled { opacity:.35; cursor:default; }
     #savedImagesPanel > summary { padding:5px 2px; }
     #localImageStatus { margin-top:5px; }
+    #selectionStatus { display:block; margin:4px 0 7px; color:#d5d9e2; }
+    #toggleImageSelection.active { background:#526b59; }
+    #selectionQueue { display:flex; flex-direction:column; gap:7px; margin-top:8px; }
+    .selection-item { display:flex; align-items:center; gap:8px; padding:8px; background:#303541; border-radius:7px; font-size:12px; }
+    .selection-item span { flex:1; overflow-wrap:anywhere; }
+    .selection-item button { border:0; border-radius:6px; padding:6px 8px; background:#465064; color:#fff; }
+    .selection-item.done { opacity:.65; }
+
   </style>
 </head>
 <body class="eosTopBody" data-tease-id="0" data-title="TEASE_TITLE" data-author-id="0" data-author="TEASE_AUTHOR" data-key="" data-preview="false" data-is-logged-in="false">
@@ -57,6 +65,8 @@
     <summary>Bibliothèque d'images locales</summary>
     <small>Appuie sur le bouton, puis touche une fois l’image dans le scénario pour la sélectionner sans faire avancer le tease.</small>
     <button id="replaceCurrentImage" type="button">Remplacer l’image affichée</button>
+    <button id="toggleImageSelection" type="button">＋ Mode sélection multiple</button>
+    <small id="selectionStatus">Aucune image sélectionnée.</small>
     <input id="currentImageFile" type="file" accept="image/*" style="display:none">
     <button id="chooseReplacementImage" type="button" style="display:none">Choisir la nouvelle photo</button>
     <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>
@@ -70,6 +80,9 @@
       <option>Chargement…</option>
     </select>
     <div id="localImageList"><small>Chargement de la galerie…</small></div>
+    <hr style="border-color:#444">
+    <strong>Images à remplacer</strong>
+    <div id="selectionQueue"><small>Aucune image dans la liste.</small></div>
   </details>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
     <button id="navBack" type="button" aria-label="Action précédente" title="Action précédente">◀</button>
@@ -321,6 +334,86 @@
         document.getElementById("localImageStatus").textContent = "Avance d’une action (mode expérimental).";
       } catch (e) { document.getElementById("localImageStatus").textContent = "Avance impossible : " + e.message; }
     });
+    const IMAGE_SELECTION_KEY = "eos-image-selection-queue-v1";
+    let imageSelectionMode = false;
+    let selectedImageLocator = null;
+    function loadSelectionQueue() {
+      try { return JSON.parse(localStorage.getItem(IMAGE_SELECTION_KEY) || "[]"); }
+      catch (e) { return []; }
+    }
+    function saveSelectionQueue(items) {
+      localStorage.setItem(IMAGE_SELECTION_KEY, JSON.stringify(items));
+      renderSelectionQueue();
+    }
+    function renderSelectionQueue() {
+      const items = loadSelectionQueue();
+      const status = document.getElementById("selectionStatus");
+      const button = document.getElementById("toggleImageSelection");
+      status.textContent = items.length + " image(s) dans la liste" + (imageSelectionMode ? " — touche les images à ajouter." : ".");
+      button.classList.toggle("active", imageSelectionMode);
+      button.textContent = imageSelectionMode ? "✓ Terminer la sélection" : "＋ Mode sélection multiple";
+      const container = document.getElementById("selectionQueue");
+      container.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement("small");
+        empty.textContent = "Aucune image dans la liste.";
+        container.appendChild(empty);
+        return;
+      }
+      items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "selection-item" + (item.done ? " done" : "");
+        const label = document.createElement("span");
+        label.textContent = (item.done ? "✓ Remplacée — " : "À remplacer — ") + item.locator;
+        const replace = document.createElement("button");
+        replace.type = "button";
+        replace.textContent = item.done ? "Modifier" : "Remplacer";
+        replace.addEventListener("click", () => {
+          selectedImageLocator = item.locator;
+          document.getElementById("currentImageFile").click();
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.title = "Retirer de la liste";
+        remove.addEventListener("click", () => saveSelectionQueue(loadSelectionQueue().filter(entry => entry.locator !== item.locator)));
+        row.append(label, replace, remove);
+        container.appendChild(row);
+      });
+    }
+    document.getElementById("toggleImageSelection").addEventListener("click", function () {
+      imageSelectionMode = !imageSelectionMode;
+      if (imageSelectionMode) {
+        try { setNavigationPaused(true); }
+        catch (e) { imageSelectionMode = false; document.getElementById("localImageStatus").textContent = e.message; return; }
+        window.EOSLocalImageCapture.arm();
+        document.getElementById("localImageStatus").textContent = "Mode sélection activé : touche les images à ajouter à la liste.";
+      } else {
+        document.getElementById("localImageStatus").textContent = "Mode sélection terminé. Tu peux remplacer les images depuis la liste.";
+      }
+      renderSelectionQueue();
+    });
+    window.addEventListener("eos-local-image-selected", function (event) {
+      if (!imageSelectionMode) return;
+      const locator = event.detail.locator;
+      const items = loadSelectionQueue();
+      if (!items.some(item => item.locator === locator)) {
+        items.push({ locator: locator, done: false, addedAt: Date.now() });
+        saveSelectionQueue(items);
+        document.getElementById("localImageStatus").textContent = "Image ajoutée à la sélection (" + items.length + "). Touche une autre image.";
+      } else {
+        document.getElementById("localImageStatus").textContent = "Cette image est déjà dans la liste. Touche-en une autre.";
+      }
+      window.EOSLocalImageCapture.arm();
+    });
+    window.addEventListener("eos-local-image-capture-failed", function () {
+      if (imageSelectionMode) {
+        document.getElementById("localImageStatus").textContent = "Image non reconnue. Touche directement une image du scénario.";
+        window.EOSLocalImageCapture.arm();
+      }
+    });
+    renderSelectionQueue();
+
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
       try {
         const host = iframe.contentWindow.__eosHost || window.__eosHost;
@@ -339,7 +432,9 @@
       document.getElementById("localImageStatus").textContent = "Locator introuvable — " + JSON.stringify(window.EOSImageCaptureDebug || {});
     });
     window.addEventListener("eos-local-image-selected", function (event) {
+      if (imageSelectionMode) return;
       window.EOSCurrentImageLocator = event.detail.locator;
+      selectedImageLocator = event.detail.locator;
       document.getElementById("localImageStatus").textContent = "Image du scénario sélectionnée. Appuie sur « Choisir la nouvelle photo ».";
       document.getElementById("chooseReplacementImage").style.display = "inline-block";
     });
@@ -349,13 +444,17 @@
     document.getElementById("currentImageFile").addEventListener("change", async function (event) {
       const file = event.target.files[0], status = document.getElementById("localImageStatus");
       if (!file) return;
-      const locator = window.EOSCurrentImageLocator;
+      const locator = selectedImageLocator || window.EOSCurrentImageLocator;
       if (!locator) { status.textContent = "Aucune image sélectionnée. Réessaie."; return; }
       try {
         await window.EOSLocalImages.save(locator, file);
+        const queue = loadSelectionQueue();
+        const queued = queue.find(item => item.locator === locator);
+        if (queued) { queued.done = true; saveSelectionQueue(queue); }
         status.textContent = "✓ Image enregistrée localement.";
         await refreshLocalImageList();
         event.target.value = "";
+        selectedImageLocator = null;
       } catch (e) { status.textContent = "Erreur de stockage : " + e.message; }
     });
     document.getElementById("exportLocalImages").addEventListener("click", async function () {

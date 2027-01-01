@@ -7,7 +7,7 @@
   <link rel="stylesheet" type="text/css" href="./style/eos.load.css?">
   <script type="text/javascript" src="./script/jquery.min.js?v=2"></script>
   <script type="text/javascript" src="./script/eos.local-images.js?v=6"></script>
-  <script type="text/javascript" src="./script/eos.outer.js?v=14"></script>
+  <script type="text/javascript" src="./script/eos.outer.js?v=15"></script>
   <style>
     #localLibrary { position:relative; z-index:3; padding:10px; background:#20232b; color:#fff; font:14px sans-serif; }
     #localLibrary summary { cursor:pointer; font-weight:bold; padding:8px; }
@@ -31,6 +31,7 @@
     <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>
     <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
     <small id="localImageStatus">Bibliothèque locale : chargement…</small>
+    <small id="localImageDiagnostic" style="white-space:pre-wrap">Diagnostic : en attente du chargement d’une image…</small>
   </details>
   <iframe class="eosIframe" src="./eos.html" allowfullscreen></iframe>
   <div id="overlay" style="position:fixed;display:flex;align-items:center;width:100%;height:100%;inset:0;background:rgba(0,0,0,.7);z-index:2;color:white;font-size:20px">
@@ -41,8 +42,8 @@
       const d = event.detail;
       window.EOSLocalImageLookups = window.EOSLocalImageLookups || [];
       window.EOSLocalImageLookups.push(d);
-      document.getElementById("localImageStatus").textContent =
-        "Diagnostic rechargement — " + d.locator + " — " + (d.found ? "IMAGE LOCALE TROUVÉE" : "image locale absente, Milovana utilisé");
+      document.getElementById("localImageDiagnostic").textContent =
+        "Dernière recherche : " + d.locator + "\n" + (d.found ? "IMAGE LOCALE TROUVÉE" : "Image locale absente — Milovana utilisé");
     });
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
       window.EOSLocalImageCapture.arm();

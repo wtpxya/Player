@@ -49,6 +49,8 @@
     #localImageStatus { margin-top:5px; }
     #selectionStatus { display:block; margin:4px 0 7px; color:#d5d9e2; }
     #toggleImageSelection.active { background:#526b59; }
+    #selectionQueuePanel { position:relative; z-index:3; padding:7px 10px; background:#20232b; color:#fff; font:14px sans-serif; }
+    #selectionQueuePanel > summary { cursor:pointer; font-weight:bold; padding:5px 2px; }
     #selectionQueue { display:flex; flex-direction:column; gap:7px; margin-top:8px; }
     .selection-item { display:flex; align-items:center; gap:8px; padding:8px; background:#303541; border-radius:7px; font-size:12px; }
     .selection-item span { flex:1; overflow-wrap:anywhere; }
@@ -80,8 +82,9 @@
       <option>Chargement…</option>
     </select>
     <div id="localImageList"><small>Chargement de la galerie…</small></div>
-    <hr style="border-color:#444">
-    <strong>Images à remplacer</strong>
+  </details>
+  <details id="selectionQueuePanel">
+    <summary id="selectionQueueSummary">Images à remplacer (0)</summary>
     <div id="selectionQueue"><small>Aucune image dans la liste.</small></div>
   </details>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
@@ -352,6 +355,7 @@
       status.textContent = items.length + " image(s) dans la liste" + (imageSelectionMode ? " — touche les images à ajouter." : ".");
       button.classList.toggle("active", imageSelectionMode);
       button.textContent = imageSelectionMode ? "✓ Terminer la sélection" : "＋ Mode sélection multiple";
+      document.getElementById("selectionQueueSummary").textContent = "Images à remplacer (" + items.length + ")";
       const container = document.getElementById("selectionQueue");
       container.replaceChildren();
       if (!items.length) {

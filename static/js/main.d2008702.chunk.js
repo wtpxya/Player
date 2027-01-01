@@ -1543,17 +1543,31 @@
 
 					function n() {
 						var e;
-						return Object(f.a)(this, n), (e = t.call(this)).step = e.step.bind(Object(d.a)(e)), e
+						return Object(f.a)(this, n), (e = t.call(this)).paused = !1, e.frameId = null, e.step = e.step.bind(Object(d.a)(e)), e
 					}
 					return Object(p.a)(n, [{
 						key: "start",
 						value: function() {
-							window.requestAnimationFrame(this.step)
+							this.paused || null !== this.frameId || (this.frameId = window.requestAnimationFrame(this.step))
+						}
+					}, {
+						key: "pause",
+						value: function() {
+							this.paused = !0;
+							if (null !== this.frameId) { window.cancelAnimationFrame(this.frameId); this.frameId = null; }
+						}
+					}, {
+						key: "resume",
+						value: function() {
+							this.paused = !1;
+							this.start();
 						}
 					}, {
 						key: "step",
 						value: function() {
-							this.emit("step"), window.requestAnimationFrame(this.step)
+							this.frameId = null;
+							if (this.paused) return;
+							this.emit("step"), this.frameId = window.requestAnimationFrame(this.step)
 						}
 					}]), n
 				}(Ue.EventEmitter),

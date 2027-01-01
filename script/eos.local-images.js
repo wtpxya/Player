@@ -2,13 +2,15 @@
 (function () {
   var DB_NAME = 'eos-local-image-library';
   var DB_STORE = 'images';
+  var UNDO_STORE = 'undo';
 
   function openDb() {
     return new Promise(function (resolve, reject) {
       if (!window.indexedDB) return reject(new Error('IndexedDB indisponible'));
-      var request = window.indexedDB.open(DB_NAME, 1);
+      var request = window.indexedDB.open(DB_NAME, 2);
       request.onupgradeneeded = function () {
         if (!request.result.objectStoreNames.contains(DB_STORE)) request.result.createObjectStore(DB_STORE, { keyPath: 'locator' });
+        if (!request.result.objectStoreNames.contains(UNDO_STORE)) request.result.createObjectStore(UNDO_STORE, { keyPath: 'locator' });
       };
       request.onsuccess = function () { resolve(request.result); };
       request.onerror = function () { reject(request.error || new Error('Ouverture IndexedDB impossible')); };
@@ -17,37 +19,49 @@
 
   function save(locator, file) {
     return file.arrayBuffer().then(function (buffer) {
-      var blob = new Blob([buffer], { type: file.type || 'application/octet-stream' });
+      var dbLocator = String(locator || '');
       return openDb().then(function (db) {
         return new Promise(function (resolve, reject) {
-          var tx;
-          try {
-            tx = db.transaction(DB_STORE, 'readwrite');
-            var request = tx.objectStore(DB_STORE).put({
-              locator: String(locator || ''),
+          var tx = db.transaction([DB_STORE, UNDO_STORE], 'readwrite');
+          var images = tx.objectStore(DB_STORE);
+          var undo = tx.objectStore(UNDO_STORE);
+          var get = images.get(dbLocator);
+          get.onsuccess = function () {
+            undo.put({ locator: dbLocator, previous: get.result || null, savedAt: Date.now() });
+            images.put({
+              locator: dbLocator,
               bytes: new Uint8Array(buffer),
               name: file.name || 'image',
-              type: file.type || blob.type,
+              type: file.type || 'application/octet-stream',
               updatedAt: Date.now()
             });
-            request.onerror = function (event) {
-              var err = request.error || (event && event.target && event.target.error);
-              reject(new Error('Écriture refusée (' + (err && err.name || 'erreur inconnue') + '): ' + (err && err.message || 'requête IndexedDB en échec')));
-            };
-            tx.oncomplete = function () { resolve(true); };
-            tx.onerror = function () {
-              var err = tx.error;
-              reject(new Error('Transaction IndexedDB (' + (err && err.name || 'erreur inconnue') + '): ' + (err && err.message || 'échec de transaction')));
-            };
-            tx.onabort = function () {
-              var err = tx.error;
-              reject(new Error('Transaction annulée (' + (err && err.name || 'erreur inconnue') + '): ' + (err && err.message || 'transaction interrompue')));
-            };
-          } catch (err) {
-            reject(new Error('Impossible de démarrer IndexedDB (' + (err.name || 'Error') + '): ' + (err.message || String(err))));
-          }
+          };
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { reject(tx.error || new Error('Écriture refusée')); };
+          tx.onabort = function () { reject(tx.error || new Error('Transaction annulée')); };
         }).finally(function () { db.close(); });
       });
+    });
+  }
+
+  function undo(locator) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction([DB_STORE, UNDO_STORE], 'readwrite');
+        var images = tx.objectStore(DB_STORE);
+        var undoStore = tx.objectStore(UNDO_STORE);
+        var get = undoStore.get(String(locator || ''));
+        get.onsuccess = function () {
+          var record = get.result;
+          if (!record) { reject(new Error('Aucune sauvegarde précédente pour cette image')); return; }
+          if (record.previous) images.put(record.previous);
+          else images.delete(String(locator || ''));
+          undoStore.delete(String(locator || ''));
+        };
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('Annulation impossible')); };
+        tx.onabort = function () { reject(tx.error || new Error('Annulation interrompue')); };
+      }).finally(function () { db.close(); });
     });
   }
 
@@ -146,5 +160,5 @@
     });
   }
 
-  window.EOSLocalImages = { save: save, all: all, remove: remove, count: count, exportBackup: exportBackup, importBackup: importBackup };
+  window.EOSLocalImages = { save: save, undo: undo, all: all, remove: remove, count: count, exportBackup: exportBackup, importBackup: importBackup };
 })();

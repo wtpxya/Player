@@ -30,6 +30,7 @@
     <summary>Bibliothèque d'images locales</summary>
     <small>Appuie sur le bouton, puis touche une fois l’image dans le scénario pour la sélectionner sans faire avancer le tease.</small>
     <button id="replaceCurrentImage" type="button">Remplacer l’image affichée</button>
+    <button id="resumeTease" type="button" style="display:none">▶ Reprendre le tease</button>
     <input id="currentImageFile" type="file" accept="image/*" style="display:none">
     <button id="chooseReplacementImage" type="button" style="display:none">Choisir la nouvelle photo</button>
     <label>Locator Milovana<br><input id="localLocator" type="text" placeholder="gallery:UUID/123456" style="width:95%"></label><br>
@@ -94,8 +95,18 @@
       } catch (e) { list.textContent = "Impossible de lire la bibliothèque : " + e.message; }
     }
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
+      try {
+        const queue = iframe.contentWindow.__eosHost && iframe.contentWindow.__eosHost.actionQueue;
+        if (queue && typeof queue.pauseQueue === "function") {
+          queue.pauseQueue();
+          document.getElementById("resumeTease").style.display = "inline-block";
+          document.getElementById("localImageStatus").textContent = "Tease mis en pause. Touche l’image à remplacer.";
+        } else {
+          document.getElementById("localImageStatus").textContent = "Pause EOS indisponible : recharge le Player puis réessaie.";
+          return;
+        }
+      } catch (e) { document.getElementById("localImageStatus").textContent = "Impossible de mettre en pause : " + e.message; return; }
       window.EOSLocalImageCapture.arm();
-      document.getElementById("localImageStatus").textContent = "Sélection activée : touche maintenant l’image à remplacer.";
     });
     window.addEventListener("eos-local-image-capture-failed", function () {
       document.getElementById("localImageStatus").textContent = "Locator introuvable — " + JSON.stringify(window.EOSImageCaptureDebug || {});
@@ -104,6 +115,15 @@
       window.EOSCurrentImageLocator = event.detail.locator;
       document.getElementById("localImageStatus").textContent = "Image du scénario sélectionnée. Appuie sur « Choisir la nouvelle photo ».";
       document.getElementById("chooseReplacementImage").style.display = "inline-block";
+    });
+    document.getElementById("resumeTease").addEventListener("click", function () {
+      try {
+        const queue = iframe.contentWindow.__eosHost && iframe.contentWindow.__eosHost.actionQueue;
+        if (!queue || typeof queue.resumeQueue !== "function") throw new Error("Moteur EOS introuvable");
+        queue.resumeQueue();
+        document.getElementById("resumeTease").style.display = "none";
+        document.getElementById("localImageStatus").textContent = "Tease repris.";
+      } catch (e) { document.getElementById("localImageStatus").textContent = "Erreur de reprise : " + e.message; }
     });
     document.getElementById("chooseReplacementImage").addEventListener("click", function () {
       document.getElementById("currentImageFile").click();

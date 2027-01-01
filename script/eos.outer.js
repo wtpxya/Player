@@ -33,6 +33,7 @@ jQuery(function () {
   var localHashLocators = Object.create(null)
   var indexedImageCount = 0
   window.EOSCurrentImageLocator = null
+  window.EOSLocalImageLookups = []
 
   function indexScenarioImages(json) {
     var galleries = json && json.galleries
@@ -123,6 +124,7 @@ jQuery(function () {
       // Exact local match takes priority. If absent, retain the original Milovana lookup.
       if (!wildcard) {
         return getLocalImage(locator).then(function (localImage) {
+          window.dispatchEvent(new CustomEvent('eos-local-image-lookup', { detail: { locator: locator, found: !!localImage } }))
           if (localImage) {
             var objectUrl = URL.createObjectURL(localImage.blob || new Blob([localImage.bytes], { type: localImage.type || 'application/octet-stream' }))
             localObjectLocators[objectUrl] = locator

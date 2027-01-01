@@ -26,7 +26,8 @@
     <input id="currentImageFile" type="file" accept="image/*" style="display:none">
     <label>Locator Milovana<br><input id="localLocator" type="text" placeholder="gallery:UUID/123456" style="width:95%"></label><br>
     <label>Fichier image<br><input id="localImageFile" type="file" accept="image/*"></label><br>
-    <button id="saveLocalImage" type="button">Enregistrer cette image localement</button><br>\n    <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>\n    <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
+    <button id="saveLocalImage" type="button">Enregistrer cette image localement</button><br>
+    <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>\n    <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
     <small id="localImageStatus">Bibliothèque locale : chargement…</small>
   </details>
   <iframe class="eosIframe" src="./eos.html" allowfullscreen></iframe>
@@ -37,9 +38,6 @@
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
       window.EOSLocalImageCapture.arm();
       document.getElementById("localImageStatus").textContent = "Sélection activée : touche maintenant l’image à remplacer.";
-    });
-    window.addEventListener("eos-local-image-capture-failed", function () {
-      document.getElementById("localImageStatus").textContent = "Toucher reçu, locator introuvable. Diagnostic : "+ JSON.stringify(window.EOSImageCaptureDebug)";
     });
     window.addEventListener("eos-local-image-capture-failed", function () {
       document.getElementById("localImageStatus").textContent = "Locator introuvable — " + JSON.stringify(window.EOSImageCaptureDebug || {});

@@ -57,6 +57,9 @@
     .selection-item button { border:0; border-radius:6px; padding:6px 8px; background:#465064; color:#fff; }
     .selection-item.done { opacity:.65; }
     .selection-item .status-dot { flex:0 0 10px; width:10px; height:10px; border-radius:50%; overflow:hidden; }
+    .selection-item .selection-thumb { flex:0 0 54px; width:54px; height:64px; object-fit:cover; border-radius:5px; background:#17191e; }
+    .selection-item .selection-info { flex:1; min-width:0; overflow-wrap:anywhere; font-size:12px; }
+    .selection-item .selection-info strong { display:block; margin-bottom:3px; font-size:13px; }
     .selection-item.pending .status-dot { background:#f0a12b; box-shadow:0 0 5px #f0a12b88; }
     .selection-item.done .status-dot { background:#45bd72; box-shadow:0 0 5px #45bd7288; }
 
@@ -355,7 +358,10 @@
       localStorage.setItem(IMAGE_SELECTION_KEY, JSON.stringify(items));
       renderSelectionQueue();
     }
-    function renderSelectionQueue() {
+    const selectionPreviewUrls = [];
+    async function renderSelectionQueue() {
+      selectionPreviewUrls.forEach(url => URL.revokeObjectURL(url));
+      selectionPreviewUrls.length = 0;
       const items = loadSelectionQueue();
       const status = document.getElementById("selectionStatus");
       const button = document.getElementById("toggleImageSelection");
@@ -373,14 +379,32 @@
         container.appendChild(empty);
         return;
       }
+      let storedImages = [];
+      try { storedImages = await window.EOSLocalImages.all(); } catch (e) {}
       items.forEach(item => {
         const row = document.createElement("div");
         row.className = "selection-item " + (item.done ? "done" : "pending");
         const dot = document.createElement("span");
         dot.className = "status-dot";
         dot.setAttribute("aria-label", item.done ? "Remplacée" : "En attente");
-        const label = document.createElement("span");
-        label.textContent = (item.done ? "Remplacée — " : "À remplacer — ") + item.locator;
+        const thumb = document.createElement("img");
+        thumb.className = "selection-thumb";
+        thumb.alt = item.done ? "Image remplacée" : "Image originale";
+        const saved = storedImages.find(entry => entry.locator === item.locator);
+        if (saved && saved.bytes) {
+          const url = URL.createObjectURL(new Blob([new Uint8Array(saved.bytes)], {type:saved.type || "image/jpeg"}));
+          selectionPreviewUrls.push(url);
+          thumb.src = url;
+        } else if (item.previewUrl) {
+          thumb.src = item.previewUrl;
+        }
+        const info = document.createElement("span");
+        info.className = "selection-info";
+        const title = document.createElement("strong");
+        title.textContent = item.done ? "Remplacée" : "À remplacer";
+        const locator = document.createElement("span");
+        locator.textContent = item.locator;
+        info.append(title, locator);
         const replace = document.createElement("button");
         replace.type = "button";
         replace.textContent = item.done ? "Modifier" : "Remplacer";
@@ -393,7 +417,7 @@
         remove.textContent = "×";
         remove.title = "Retirer de la liste";
         remove.addEventListener("click", () => saveSelectionQueue(loadSelectionQueue().filter(entry => entry.locator !== item.locator)));
-        row.append(dot, label, replace, remove);
+        row.append(dot, thumb, info, replace, remove);
         container.appendChild(row);
       });
     }
@@ -414,7 +438,7 @@
       const locator = event.detail.locator;
       const items = loadSelectionQueue();
       if (!items.some(item => item.locator === locator)) {
-        items.push({ locator: locator, done: false, addedAt: Date.now() });
+        items.push({ locator: locator, done: false, previewUrl: event.detail.previewUrl || "", addedAt: Date.now() });
         saveSelectionQueue(items);
         document.getElementById("localImageStatus").textContent = "Image ajoutée à la sélection (" + items.length + "). Touche une autre image.";
       } else {

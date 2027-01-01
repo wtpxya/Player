@@ -81,7 +81,7 @@ jQuery(function () {
         event.stopPropagation()
         event.stopImmediatePropagation()
         captureArmed = false
-        window.dispatchEvent(new CustomEvent('eos-local-image-selected', { detail: { locator: locator } }))
+        window.dispatchEvent(new CustomEvent('eos-local-image-selected', { detail: { locator: locator, previewUrl: src } }))
       }, true)
     } catch (e) {}
   })

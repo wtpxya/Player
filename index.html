@@ -129,10 +129,28 @@
       catch (e) { document.getElementById("localImageStatus").textContent = e.message; }
     });
     document.getElementById("navBack").addEventListener("click", function () {
-      document.getElementById("localImageStatus").textContent = "Retour : navigation d’action en cours de préparation.";
+      try {
+        const queue = getEosQueue();
+        if (!queue || typeof queue.stepBack !== "function") throw new Error("Navigation EOS indisponible");
+        if (teasePaused) { queue.stepBack(); } else { setNavigationPaused(true); queue.stepBack(); }
+        teasePaused = true;
+        const button = document.getElementById("navPause");
+        button.textContent = "▶"; button.title = "Reprendre"; button.setAttribute("aria-label", "Reprendre");
+        document.getElementById("localImageStatus").textContent = "Retour d’une action (mode expérimental).";
+      } catch (e) { document.getElementById("localImageStatus").textContent = "Retour impossible : " + e.message; }
     });
     document.getElementById("navForward").addEventListener("click", function () {
-      document.getElementById("localImageStatus").textContent = "Avance : navigation d’action en cours de préparation.";
+      try {
+        const queue = getEosQueue();
+        if (!queue || typeof queue.stepForward !== "function") throw new Error("Navigation EOS indisponible");
+        if (queue.currentActionPromise) queue.stopQueue();
+        queue.stepForward();
+        teasePaused = false;
+        document.getElementById("navPause").textContent = "Ⅱ";
+        document.getElementById("navPause").title = "Mettre en pause";
+        document.getElementById("navPause").setAttribute("aria-label", "Mettre en pause");
+        document.getElementById("localImageStatus").textContent = "Avance d’une action (mode expérimental).";
+      } catch (e) { document.getElementById("localImageStatus").textContent = "Avance impossible : " + e.message; }
     });
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
       try {

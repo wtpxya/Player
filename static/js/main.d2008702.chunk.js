@@ -2526,7 +2526,10 @@
 								href: o && function(e, t) {
 									var n = arguments.length > 2 && void 0 !== arguments[2] ? arguments[2] : "l";
 									return "image/jpeg" === t ? b(e, n) : m(e, t)
-								}(o.hash, o.type, a)
+								}(o.hash, o.type, a),
+								locator: t,
+								size: a,
+								type: n
 							}
 						}
 					}, {
@@ -2554,7 +2557,10 @@
 												controller: o
 											}), e.next = 12, this.load({
 												href: r,
-												signal: i
+												signal: i,
+												locator: t.locator,
+												size: t.size,
+												type: t.type
 											});
 										case 12:
 										case "end":
@@ -2589,10 +2595,17 @@
 											}
 											return e.abrupt("return");
 										case 3:
-											return e.prev = 3, e.next = 6, fetch(n.replace(/.+\/timg/, "https://media.milovana.com/timg"), {
-												signal: r,
-												mode: "cors"
-											});
+											return e.prev = 3, e.next = 6, this.outerSandbox.call("queryMedia", {
+												locator: t.locator,
+												size: t.size,
+												type: t.type
+											}).then((function(e) {
+												var a = e && (e.url || e.src);
+												return a ? fetch(a, {
+													signal: r,
+													mode: "cors"
+												}) : Promise.reject(new Error("Media URL missing from queryMedia response"))
+											}));
 										case 6:
 											e.next = 11;
 											break;

@@ -114,6 +114,7 @@ jQuery(function () {
       })
     },
     queryMedia: function (params) {
+      window.dispatchEvent(new CustomEvent('eos-local-query-start', { detail: { locator: params && params.locator || '(locator absent)' } }))
       var authorId = Number(document.body.getAttribute('data-author-id'))
       var teaseId = Number(document.body.getAttribute('data-tease-id'))
       var locator = params.locator

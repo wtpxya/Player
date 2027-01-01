@@ -13,6 +13,13 @@
     #localLibrary summary { cursor:pointer; font-weight:bold; padding:8px; }
     #localLibrary input, #localLibrary button { margin:6px 0; max-width:100%; }
     #localLibrary small { color:#c6c9d2; display:block; }
+    #localImageList { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; margin:12px 0; }
+    .local-image-card { display:flex; gap:10px; align-items:center; padding:9px; background:#303541; border-radius:8px; min-width:0; }
+    .local-image-card img { width:68px; height:82px; object-fit:cover; border-radius:5px; background:#17191e; }
+    .local-image-card .meta { min-width:0; flex:1; }
+    .local-image-card .locator { display:block; overflow-wrap:anywhere; font-size:11px; color:#c6c9d2; margin:4px 0; }
+    .local-image-card .filename { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+    .local-image-card button { margin:3px 4px 0 0; font-size:12px; }
   </style>
 </head>
 <body class="eosTopBody" data-tease-id="0" data-title="TEASE_TITLE" data-author-id="0" data-author="TEASE_AUTHOR" data-key="" data-preview="false" data-is-logged-in="false">
@@ -31,6 +38,8 @@
     <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>
     <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
     <small id="localImageStatus">Bibliothèque locale : chargement…</small>
+    <div style="margin-top:12px;font-weight:bold">Images enregistrées</div>
+    <div id="localImageList"><small>Chargement de la galerie…</small></div>
     <small id="localImageDiagnostic" style="white-space:pre-wrap">Diagnostic : en attente du chargement d’une image…</small>
   </details>
   <iframe class="eosIframe" src="./eos.html" allowfullscreen></iframe>
@@ -49,6 +58,41 @@
       document.getElementById("localImageDiagnostic").textContent =
         "Dernière recherche : " + d.locator + "\n" + (d.found ? "IMAGE LOCALE TROUVÉE" : "Image locale absente — Milovana utilisé");
     });
+
+    async function refreshLocalImageList() {
+      const list = document.getElementById("localImageList");
+      try {
+        const items = await window.EOSLocalImages.all();
+        document.getElementById("localImageStatus").textContent = "Bibliothèque locale : " + items.length + " image(s)";
+        list.replaceChildren();
+        if (!items.length) { const empty = document.createElement("small"); empty.textContent = "Aucun remplacement enregistré pour le moment."; list.appendChild(empty); return; }
+        items.sort((a,b) => (a.locator || "").localeCompare(b.locator || ""));
+        items.forEach((item) => {
+          const card = document.createElement("div"); card.className = "local-image-card";
+          const preview = document.createElement("img");
+          const bytes = item.bytes ? new Uint8Array(item.bytes) : null;
+          if (bytes) preview.src = URL.createObjectURL(new Blob([bytes], {type:item.type || "image/jpeg"}));
+          const meta = document.createElement("div"); meta.className = "meta";
+          const filename = document.createElement("span"); filename.className = "filename"; filename.textContent = item.name || "Image sans nom";
+          const locator = document.createElement("span"); locator.className = "locator"; locator.textContent = item.locator;
+          const replace = document.createElement("button"); replace.type = "button"; replace.textContent = "Remplacer";
+          const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Supprimer";
+          const picker = document.createElement("input"); picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
+          replace.addEventListener("click", () => picker.click());
+          picker.addEventListener("change", async () => {
+            const file = picker.files && picker.files[0]; if (!file) return;
+            try { await window.EOSLocalImages.save(item.locator, file); await refreshLocalImageList(); }
+            catch (e) { document.getElementById("localImageStatus").textContent = "Erreur : " + e.message; }
+          });
+          remove.addEventListener("click", async () => {
+            if (!confirm("Supprimer le remplacement de cette image ? Le Player utilisera à nouveau l’image Milovana originale.")) return;
+            try { await window.EOSLocalImages.remove(item.locator); if (preview.src.startsWith("blob:")) URL.revokeObjectURL(preview.src); await refreshLocalImageList(); }
+            catch (e) { document.getElementById("localImageStatus").textContent = "Erreur : " + e.message; }
+          });
+          meta.append(filename, locator, replace, remove, picker); card.append(preview, meta); list.appendChild(card);
+        });
+      } catch (e) { list.textContent = "Impossible de lire la bibliothèque : " + e.message; }
+    }
     document.getElementById("replaceCurrentImage").addEventListener("click", function () {
       window.EOSLocalImageCapture.arm();
       document.getElementById("localImageStatus").textContent = "Sélection activée : touche maintenant l’image à remplacer.";
@@ -72,6 +116,7 @@
       try {
         await window.EOSLocalImages.save(locator, file);
         status.textContent = "Image enregistrée pour cette image du scénario. Recharge le scénario pour voir le remplacement.";
+        await refreshLocalImageList();
         event.target.value = "";
       } catch (e) { status.textContent = "Erreur de stockage : " + e.message; }
     });
@@ -83,6 +128,7 @@
       try {
         await window.EOSLocalImages.save(locator, file);
         status.textContent = "Image enregistrée. Elle sera prioritaire pour ce locator.";
+        await refreshLocalImageList();
         document.getElementById("localImageFile").value = "";
       } catch (e) { status.textContent = "Erreur de stockage : " + e.message; }
     });
@@ -102,11 +148,12 @@
       try {
         const n = await window.EOSLocalImages.importBackup(file);
         status.textContent = n + " image(s) restaurée(s). Recharge le scénario.";
+        await refreshLocalImageList();
       } catch (e) { status.textContent = "Erreur import : " + e.message; }
       event.target.value = "";
     });
     window.addEventListener("load", async function () {
-      try { document.getElementById("localImageStatus").textContent = "Bibliothèque locale : " + await window.EOSLocalImages.count() + " image(s)"; }
+      try { await refreshLocalImageList(); }
       catch (e) { document.getElementById("localImageStatus").textContent = "Stockage local indisponible : " + e.message; }
     });
     document.getElementById("overlay").style.display = "flex";

@@ -99,6 +99,8 @@
         const queue = iframe.contentWindow.__eosHost && iframe.contentWindow.__eosHost.actionQueue;
         if (queue && typeof queue.pauseQueue === "function") {
           queue.pauseQueue();
+          const host = iframe.contentWindow.__eosHost;
+          if (host.animator && typeof host.animator.pause === "function") host.animator.pause();
           document.getElementById("resumeTease").style.display = "inline-block";
           document.getElementById("localImageStatus").textContent = "Tease mis en pause. Touche l’image à remplacer.";
         } else {
@@ -120,6 +122,8 @@
       try {
         const queue = iframe.contentWindow.__eosHost && iframe.contentWindow.__eosHost.actionQueue;
         if (!queue || typeof queue.resumeQueue !== "function") throw new Error("Moteur EOS introuvable");
+        const host = iframe.contentWindow.__eosHost;
+        if (host.animator && typeof host.animator.resume === "function") host.animator.resume();
         queue.resumeQueue();
         document.getElementById("resumeTease").style.display = "none";
         document.getElementById("localImageStatus").textContent = "Tease repris.";

@@ -63,6 +63,18 @@
 
   function count() { return all().then(function (items) { return items.length; }); }
 
+  function remove(locator) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).delete(locator);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('Suppression impossible')); };
+        tx.onabort = function () { reject(tx.error || new Error('Suppression annulée')); };
+      }).finally(function () { db.close(); });
+    });
+  }
+
   function crc32(bytes) {
     var c = -1;
     for (var i = 0; i < bytes.length; i++) {
@@ -134,5 +146,5 @@
     });
   }
 
-  window.EOSLocalImages = { save: save, count: count, exportBackup: exportBackup, importBackup: importBackup };
+  window.EOSLocalImages = { save: save, all: all, remove: remove, count: count, exportBackup: exportBackup, importBackup: importBackup };
 })();

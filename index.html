@@ -438,8 +438,9 @@
           selectedImageLocator = item.locator;
           document.getElementById("currentImageFile").click();
         });
+        let undo = null;
         if (item.done) {
-          const undo = document.createElement("button");
+          undo = document.createElement("button");
           undo.type = "button";
           undo.textContent = "Annuler";
           undo.addEventListener("click", async () => {
@@ -453,7 +454,7 @@
               document.getElementById("localImageStatus").textContent = "Dernier remplacement annulé.";
             } catch (e) { document.getElementById("localImageStatus").textContent = e.message; }
           });
-          }
+        }
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "×";
@@ -585,6 +586,9 @@
     window.addEventListener("load", async function () {
       try { await refreshLocalImageList(); }
       catch (e) { document.getElementById("localImageStatus").textContent = "Stockage local indisponible : " + e.message; }
+      // Safari may restore the previous scroll offset after the editor panels change height.
+      requestAnimationFrame(() => window.scrollTo(0, 0));
+      setTimeout(() => window.scrollTo(0, 0), 150);
     });
     document.getElementById("overlay").style.display = "flex";
     function getUploadedJson() {

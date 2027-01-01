@@ -42,7 +42,8 @@ jQuery(function () {
       ;(gallery.images || []).forEach(function (image) {
         if (image && image.hash && image.id !== undefined) {
           var locator = 'gallery:' + galleryId + '/' + image.id
-          localHashLocators[String(image.hash).toLowerCase()] = locator\n          indexedImageCount++
+          localHashLocators[String(image.hash).toLowerCase()] = locator
+          indexedImageCount++
           ;['s', 'm', 'l', 'xl'].forEach(function (size) {
             localObjectLocators['./timg/tb_' + size + '/' + image.hash + '.jpg'] = locator
           })

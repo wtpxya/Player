@@ -9,7 +9,7 @@ jQuery(function () {
   var DB_STORE = 'images'
   function openImageDb() {
     return new Promise(function (resolve, reject) {
-      var request = indexedDB.open(DB_NAME, 1)
+      var request = indexedDB.open(DB_NAME, 2)
       request.onupgradeneeded = function () {
         var db = request.result
         if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: 'locator' })

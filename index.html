@@ -29,6 +29,15 @@
     #teaseNavigation { position:relative; z-index:4; display:flex; justify-content:center; align-items:center; gap:8px; padding:6px 9px; background:#171a20; }
     #teaseNavigation button { min-width:42px; min-height:38px; border:0; border-radius:8px; background:#343b49; color:#fff; font-size:18px; cursor:pointer; touch-action:manipulation; }
     #teaseNavigation #toggleLibrary { min-width:40px; font-size:16px; margin-left:8px; }
+    #pageMenu { position:relative; }
+    #pageMenu > summary { list-style:none; display:flex; align-items:center; justify-content:center; min-width:40px; min-height:38px; border-radius:8px; background:#343b49; color:#fff; font-size:20px; cursor:pointer; }
+    #pageMenu > summary::-webkit-details-marker { display:none; }
+    #pageMenuPanel { position:absolute; right:0; top:46px; width:min(260px, calc(100vw - 24px)); max-height:60vh; overflow-y:auto; padding:10px; border-radius:9px; background:#20232b; box-shadow:0 3px 14px #0009; color:#fff; display:flex; flex-direction:column; gap:7px; }
+    #pageMenuPanel strong { font-size:13px; padding:3px 2px 6px; }
+    #pageMenuItems { display:flex; flex-direction:column; gap:5px; }
+    #pageMenuItems button { width:100%; min-height:36px; border:0; border-radius:7px; padding:7px 10px; background:#465064; color:white; font-size:13px; text-align:left; }
+    #pageMenuItems button.current { background:#68758d; font-weight:bold; }
+    #pageMenuItems button.home-page { background:#526b59; }
     #saveMenu { position:relative; }
     #saveMenu > summary { list-style:none; display:flex; align-items:center; justify-content:center; min-width:40px; min-height:38px; border-radius:8px; background:#343b49; color:#fff; font-size:20px; cursor:pointer; }
     #saveMenu > summary::-webkit-details-marker { display:none; }
@@ -63,11 +72,16 @@
     <div id="localImageList"><small>Chargement de la galerie…</small></div>
   </details>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
-    <button id="navPageBack" type="button" aria-label="Page précédente" title="Page précédente">⏮</button>
     <button id="navBack" type="button" aria-label="Action précédente" title="Action précédente">◀</button>
     <button id="navPause" type="button" aria-label="Mettre en pause" title="Mettre en pause">Ⅱ</button>
     <button id="navForward" type="button" aria-label="Action suivante" title="Action suivante">▶</button>
-    <button id="navPageForward" type="button" aria-label="Page suivante" title="Page suivante">⏭</button>
+    <details id="pageMenu">
+      <summary aria-label="Aller à une page" title="Aller à une page">🎯</summary>
+      <div id="pageMenuPanel">
+        <strong>Aller à une page</strong>
+        <div id="pageMenuItems"><small>Chargement des pages…</small></div>
+      </div>
+    </details>
     <button id="toggleLibrary" type="button" aria-label="Masquer la bibliothèque" title="Masquer/afficher la bibliothèque">▴</button>
     <details id="saveMenu">
       <summary aria-label="Import et export de sauvegarde joueur" title="Sauvegarde joueur">💾</summary>
@@ -215,24 +229,20 @@
       button.setAttribute("aria-label", button.title);
       return queue;
     }
-    async function jumpPage(direction) {
+    async function jumpToPage(targetName) {
       const host = getEosHost();
-      if (!host || typeof host.getPageNames !== "function" || typeof host.getPage !== "function") {
+      if (!host || typeof host.getPage !== "function") {
         document.getElementById("localImageStatus").textContent = "Navigation de page indisponible : moteur EOS introuvable.";
         return;
       }
-      const names = host.getPageNames();
-      const currentId = host.currentPage && host.currentPage.id;
-      const currentIndex = names.indexOf(currentId);
-      const targetIndex = currentIndex + direction;
-      if (currentIndex < 0 || targetIndex < 0 || targetIndex >= names.length) return;
-      const targetName = names[targetIndex];
       const targetPage = host.getPage(targetName);
-      if (!targetPage || typeof targetPage.show !== "function") return;
+      if (!targetPage || typeof targetPage.show !== "function") {
+        document.getElementById("localImageStatus").textContent = "Page introuvable : " + targetName;
+        return;
+      }
       try {
         const queue = host.actionQueue;
         if (!queue) throw new Error("File d’actions EOS introuvable");
-        // Keep the new page at its first action; the user resumes explicitly.
         queue.paused = true;
         await targetPage.show();
         queue.paused = true;
@@ -243,12 +253,45 @@
         pauseButton.title = "Reprendre";
         pauseButton.setAttribute("aria-label", "Reprendre");
         document.getElementById("localImageStatus").textContent = "Page « " + targetName + " » ouverte au début. Appuie sur ▶ pour reprendre.";
+        document.getElementById("pageMenu").open = false;
+        refreshPageMenu();
       } catch (e) {
         document.getElementById("localImageStatus").textContent = "Changement de page impossible : " + e.message;
       }
     }
-    document.getElementById("navPageBack").addEventListener("click", function () { jumpPage(-1); });
-    document.getElementById("navPageForward").addEventListener("click", function () { jumpPage(1); });
+    function refreshPageMenu() {
+      const host = getEosHost();
+      const container = document.getElementById("pageMenuItems");
+      if (!host || typeof host.getPageNames !== "function") {
+        container.textContent = "Les pages seront disponibles après le chargement du scénario.";
+        return;
+      }
+      const names = host.getPageNames().slice();
+      const currentId = host.currentPage && host.currentPage.id;
+      const homeName = names.find(name => String(name).toLowerCase() === "homepage") ||
+        names.find(name => String(name).toLowerCase() === "home");
+      const orderedNames = homeName ? [homeName].concat(names.filter(name => name !== homeName)) : names;
+      container.replaceChildren();
+      orderedNames.forEach(name => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = (name === homeName ? "⌂  " : "") + name;
+        if (name === homeName) button.classList.add("home-page");
+        if (name === currentId) {
+          button.classList.add("current");
+          button.textContent += "  ✓";
+        }
+        button.addEventListener("click", () => jumpToPage(name));
+        container.appendChild(button);
+      });
+      if (!orderedNames.length) container.textContent = "Aucune page disponible.";
+    }
+    document.getElementById("pageMenu").addEventListener("toggle", function () {
+      if (this.open) {
+        document.getElementById("saveMenu").open = false;
+        refreshPageMenu();
+      }
+    });
 
     document.getElementById("navPause").addEventListener("click", function () {
       try { setNavigationPaused(!teasePaused); }

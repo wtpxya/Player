@@ -464,7 +464,7 @@
 			var f = n(11),
 				p = function() {
 					function e(t) {
-						Object(c.a)(this, e), this.currentActionPromise = null, this.actionQueue = []
+						Object(c.a)(this, e), this.currentActionPromise = null, this.actionQueue = [], this.paused = !1
 					}
 					return Object(u.a)(e, [{
 						key: "setQueue",
@@ -490,6 +490,7 @@
 						key: "startQueue",
 						value: function() {
 							var e = this;
+							if (this.paused) return;
 							this.currentActionPromise || Object(o.a)(a.a.mark((function t() {
 								var n;
 								return a.a.wrap((function(t) {
@@ -521,6 +522,19 @@
 							}))
 						}
 					}, {
+						key: "pauseQueue",
+						value: function() {
+							this.paused = !0;
+							if (this.currentActionPromise) {
+								this.currentActionPromise.cancel();
+								this.currentActionPromise = null;
+							}
+						},
+						key: "resumeQueue",
+						value: function() {
+							this.paused = !1;
+							this.startQueue();
+						},
 						key: "stopQueue",
 						value: function() {
 							this.currentActionPromise && (this.currentActionPromise.cancel(), this.currentActionPromise = null)
@@ -2016,7 +2030,7 @@
 							32 === e.which && r.emit("continue")
 						}, r.getPageNames = function() {
 							return r.pageNames
-						}, r._deps = e, r.modules = {}, r.pages = {}, r.pageNames = [], r.currentPage = null, r.startPageId = "start", r.startPage = null, r.virtualMachine = r._deps(Q.b), r.outerSandbox = r._deps(K.a), r.animator = r._deps(Xe), r.actionQueue = r._deps(L.a), r.script = r._deps(We.a), document.body.addEventListener("keydown", r.handleGlobalKeydown.bind(Object(d.a)(r))), r
+						}, r._deps = e, window.__eosHost = r, r.modules = {}, r.pages = {}, r.pageNames = [], r.currentPage = null, r.startPageId = "start", r.startPage = null, r.virtualMachine = r._deps(Q.b), r.outerSandbox = r._deps(K.a), r.animator = r._deps(Xe), r.actionQueue = r._deps(L.a), r.script = r._deps(We.a), document.body.addEventListener("keydown", r.handleGlobalKeydown.bind(Object(d.a)(r))), r
 					}
 					return Object(p.a)(n, [{
 						key: "setStartPage",

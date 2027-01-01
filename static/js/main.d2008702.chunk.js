@@ -1135,7 +1135,14 @@
 								return s.a.wrap((function(e) {
 									for(;;) switch(e.prev = e.next) {
 										case 0:
-											return e.prev = 0, e.next = 3, ce.a.from(i.href).getPalette();
+											return e.prev = 0, e.next = 3, o.outerSandbox.call("queryMedia", {
+												locator: r,
+												size: a,
+												type: "image/jpeg"
+											}).then((function(e) {
+												if (e && (e.url || e.src)) i.href = e.url || e.src;
+												return ce.a.from(i.href).getPalette()
+											}));
 										case 3:
 											t = e.sent, n = t.DarkMuted, oe.c.setBackgroundColor(n.getHex()), e.next = 11;
 											break;

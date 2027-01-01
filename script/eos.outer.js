@@ -62,8 +62,13 @@ jQuery(function () {
         var node = event.target
         while (node && node !== doc && node.tagName !== 'IMG') node = node.parentNode
         if (!node || node.tagName !== 'IMG') return
-        var src = node.currentSrc || node.src
-        var locator = localObjectLocators[src] || localObjectLocators[node.getAttribute('src')]
+        var src = node.currentSrc || node.src || ''
+        var rawSrc = node.getAttribute('src') || ''
+        var hashMatch = String(src || rawSrc).match(/([a-f0-9]{40})\\.jpg(?:[?#].*)?$/i)
+        var hash = hashMatch && hashMatch[1].toLowerCase()
+        var locator = localObjectLocators[src] ||
+          localObjectLocators[rawSrc] ||
+          (hash && localHashLocators[hash])
         if (!locator) {
           window.dispatchEvent(new CustomEvent('eos-local-image-capture-failed'))
           captureArmed = false

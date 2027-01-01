@@ -41,8 +41,14 @@
     <button id="exportLocalImages" type="button">Exporter la bibliothèque (.zip)</button><br>
     <label>Restaurer une sauvegarde ZIP<br><input id="importLocalImages" type="file" accept=".zip,application/zip"></label>
     <small id="localImageStatus">Bibliothèque locale : chargement…</small>
-    <div style="margin-top:12px;font-weight:bold">Images enregistrées</div>
-    <div id="localImageList"><small>Chargement de la galerie…</small></div>
+    <details id="savedImagesPanel" style="margin-top:12px">
+      <summary>Images enregistrées</summary>
+      <label for="savedImageSelect">Choisir une image enregistrée</label><br>
+      <select id="savedImageSelect" style="width:100%;max-width:100%;margin:8px 0">
+        <option>Chargement…</option>
+      </select>
+      <div id="localImageList"><small>Chargement de la galerie…</small></div>
+    </details>
     <small id="localImageDiagnostic" style="white-space:pre-wrap">Diagnostic : en attente du chargement d’une image…</small>
   </details>
   <nav id="teaseNavigation" aria-label="Navigation du tease">
@@ -70,38 +76,72 @@
 
     async function refreshLocalImageList() {
       const list = document.getElementById("localImageList");
+      const select = document.getElementById("savedImageSelect");
       try {
         const items = await window.EOSLocalImages.all();
         document.getElementById("localImageStatus").textContent = "Bibliothèque locale : " + items.length + " image(s)";
-        list.replaceChildren();
-        if (!items.length) { const empty = document.createElement("small"); empty.textContent = "Aucun remplacement enregistré pour le moment."; list.appendChild(empty); return; }
         items.sort((a,b) => (a.locator || "").localeCompare(b.locator || ""));
-        items.forEach((item) => {
-          const card = document.createElement("div"); card.className = "local-image-card";
-          const preview = document.createElement("img");
-          const bytes = item.bytes ? new Uint8Array(item.bytes) : null;
-          if (bytes) preview.src = URL.createObjectURL(new Blob([bytes], {type:item.type || "image/jpeg"}));
-          const meta = document.createElement("div"); meta.className = "meta";
-          const filename = document.createElement("span"); filename.className = "filename"; filename.textContent = item.name || "Image sans nom";
-          const locator = document.createElement("span"); locator.className = "locator"; locator.textContent = item.locator;
-          const replace = document.createElement("button"); replace.type = "button"; replace.textContent = "Remplacer";
-          const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Supprimer";
-          const picker = document.createElement("input"); picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
-          replace.addEventListener("click", () => picker.click());
-          picker.addEventListener("change", async () => {
-            const file = picker.files && picker.files[0]; if (!file) return;
-            try { await window.EOSLocalImages.save(item.locator, file); await refreshLocalImageList(); }
-            catch (e) { document.getElementById("localImageStatus").textContent = "Erreur : " + e.message; }
-          });
-          remove.addEventListener("click", async () => {
-            if (!confirm("Supprimer le remplacement de cette image ? Le Player utilisera à nouveau l’image Milovana originale.")) return;
-            try { await window.EOSLocalImages.remove(item.locator); if (preview.src.startsWith("blob:")) URL.revokeObjectURL(preview.src); await refreshLocalImageList(); }
-            catch (e) { document.getElementById("localImageStatus").textContent = "Erreur : " + e.message; }
-          });
-          meta.append(filename, locator, replace, remove, picker); card.append(preview, meta); list.appendChild(card);
+        const previous = select.value;
+        select.replaceChildren();
+        if (!items.length) {
+          const option = document.createElement("option");
+          option.textContent = "Aucune image enregistrée";
+          option.value = "";
+          select.appendChild(option);
+          select.disabled = true;
+          list.replaceChildren();
+          const empty = document.createElement("small");
+          empty.textContent = "Aucun remplacement enregistré pour le moment.";
+          list.appendChild(empty);
+          return;
+        }
+        select.disabled = false;
+        items.forEach((item, index) => {
+          const option = document.createElement("option");
+          option.value = item.locator;
+          option.textContent = (index + 1) + ". " + (item.name || "Image sans nom");
+          select.appendChild(option);
         });
+        select.value = items.some(item => item.locator === previous) ? previous : items[0].locator;
+        renderSelectedLocalImage(items);
       } catch (e) { list.textContent = "Impossible de lire la bibliothèque : " + e.message; }
     }
+    async function renderSelectedLocalImage(items) {
+      const list = document.getElementById("localImageList");
+      const select = document.getElementById("savedImageSelect");
+      const allItems = items || await window.EOSLocalImages.all();
+      const item = allItems.find(entry => entry.locator === select.value);
+      list.replaceChildren();
+      if (!item) return;
+      const card = document.createElement("div"); card.className = "local-image-card";
+      const preview = document.createElement("img");
+      const bytes = item.bytes ? new Uint8Array(item.bytes) : null;
+      if (bytes) preview.src = URL.createObjectURL(new Blob([bytes], {type:item.type || "image/jpeg"}));
+      const meta = document.createElement("div"); meta.className = "meta";
+      const filename = document.createElement("span"); filename.className = "filename"; filename.textContent = item.name || "Image sans nom";
+      const locator = document.createElement("span"); locator.className = "locator"; locator.textContent = item.locator;
+      const replace = document.createElement("button"); replace.type = "button"; replace.textContent = "Remplacer";
+      const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Supprimer";
+      const picker = document.createElement("input"); picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
+      replace.addEventListener("click", () => picker.click());
+      picker.addEventListener("change", async () => {
+        const file = picker.files && picker.files[0]; if (!file) return;
+        try { await window.EOSLocalImages.save(item.locator, file); await refreshLocalImageList(); }
+        catch (e) { document.getElementById("localImageStatus").textContent = "Erreur : " + e.message; }
+      });
+      remove.addEventListener("click", async () => {
+        if (!confirm("Supprimer le remplacement de cette image ? Le Player utilisera à nouveau l’image Milovana originale.")) return;
+        try {
+          await window.EOSLocalImages.remove(item.locator);
+          if (preview.src.startsWith("blob:")) URL.revokeObjectURL(preview.src);
+          await refreshLocalImageList();
+        } catch (e) { document.getElementById("localImageStatus").textContent = "Erreur : " + e.message; }
+      });
+      meta.append(filename, locator, replace, remove, picker);
+      card.append(preview, meta);
+      list.appendChild(card);
+    }
+    document.getElementById("savedImageSelect").addEventListener("change", () => renderSelectedLocalImage());
     function getEosHost() {
       try { return iframe.contentWindow.__eosHost || window.__eosHost || null; }
       catch (e) { return null; }

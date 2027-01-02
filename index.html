@@ -113,6 +113,7 @@
     <button id="navBack" type="button" aria-label="Action précédente" title="Action précédente">◀</button>
     <button id="navPause" type="button" aria-label="Mettre en pause" title="Mettre en pause">Ⅱ</button>
     <button id="navForward" type="button" aria-label="Action suivante" title="Action suivante">▶</button>
+    <button id="navRefresh" type="button" aria-label="Actualiser la page" title="Actualiser la page">↻</button>
     <details id="pageMenu">
       <summary aria-label="Aller à une page" title="Aller à une page">🎯</summary>
       <div id="pageMenuPanel">
@@ -333,6 +334,11 @@
         document.getElementById("saveMenu").open = false;
         refreshPageMenu();
       }
+    });
+
+    document.getElementById("navRefresh").addEventListener("click", function () {
+      if (!confirm("Actualiser la page ? Le scénario devra être rechargé en sélectionnant à nouveau son fichier JSON. Les images locales et la liste des remplacements resteront enregistrées.")) return;
+      window.location.reload();
     });
 
     document.getElementById("navPause").addEventListener("click", function () {
